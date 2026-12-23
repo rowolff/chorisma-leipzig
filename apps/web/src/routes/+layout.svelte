@@ -16,6 +16,13 @@
 	const showBoardNav = $derived(
 		sessionStore.user ? isBoardOrAdmin(sessionStore.user.role) : false,
 	);
+	const logoAccentColor = $derived.by(() => {
+		if (currentPath.startsWith('/directory')) return 'var(--chorisma-amber)';
+		if (currentPath.startsWith('/me')) return 'var(--chorisma-sky)';
+		if (currentPath.startsWith('/board')) return 'var(--chorisma-purple)';
+		if (currentPath.startsWith('/login')) return '#000000';
+		return 'var(--chorisma-steel)';
+	});
 
 	onMount(async () => {
 		const profile = await sessionStore.refresh();
@@ -45,17 +52,17 @@
 		<div class="chorisma-container flex items-center justify-between gap-4 py-3">
 			<a
 				href="/"
-				class="flex items-center gap-2.5 no-underline hover:opacity-90"
+				class="flex items-center gap-2.5 no-underline hover:opacity-90 shrink-0"
 				aria-label="CHORisma Leipzig Startseite"
 			>
-				<span
-					class="inline-flex items-baseline bg-[var(--color-primary)] text-white px-2.5 py-1 font-bold tracking-tight text-lg leading-none"
-				>
-					CHOR<span class="font-normal text-[var(--chorisma-yellow)]">isma</span>
-				</span>
-				<span class="hidden sm:inline text-sm text-[var(--color-ink-muted)] font-medium">
-					Leipzig e.V.
-				</span>
+				<img
+					src="/logo.png"
+					alt="CHORisma Leipzig"
+					width="400"
+					height="137"
+					class="h-9 sm:h-10 w-auto block transition-colors duration-200"
+					style="background-color: {logoAccentColor}"
+				/>
 			</a>
 
 			{#if sessionStore.user}
