@@ -11,6 +11,8 @@
   },
   "dependencies": {
     "@chorisma/shared": "workspace:*",
+    "@fontsource/raleway": "^5.3.1",
+    "@fontsource/source-sans-3": "^5.3.2",
     "qrcode": "^1.5.4"
   },
   "devDependencies": {

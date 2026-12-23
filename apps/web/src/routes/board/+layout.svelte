@@ -9,8 +9,9 @@
 	const allowed = $derived(
 		sessionStore.user ? isBoardOrAdmin(sessionStore.user.role) : false,
 	);
+	const isAdmin = $derived(sessionStore.user?.role === 'admin');
 
-	const navItems = [
+	const baseNavItems = [
 		{ href: '/board', label: 'Übersicht', exact: true },
 		{ href: '/board/rehearsals', label: 'Proben & QR', exact: false },
 		{ href: '/board/absences', label: 'Fehlzeiten', exact: false },
@@ -19,6 +20,12 @@
 		{ href: '/board/dues', label: 'Beiträge', exact: false },
 		{ href: '/board/birthdays', label: 'Geburtstage', exact: false },
 	];
+
+	const navItems = $derived(
+		isAdmin
+			? [...baseNavItems, { href: '/board/errors', label: 'Fehlerlogs', exact: false }]
+			: baseNavItems,
+	);
 
 	function isActive(href: string, exact: boolean): boolean {
 		return exact ? currentPath === href : currentPath.startsWith(href);

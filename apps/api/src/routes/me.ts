@@ -1,8 +1,11 @@
 import { Hono } from 'hono';
 import { and, desc, eq, sql } from 'drizzle-orm';
-import { UpdateMyProfileSchema } from '@chorisma/shared';
+import {
+    AcceptPrivacyPolicySchema,
+    UpdateMyProfileSchema,
+} from '@chorisma/shared';
 import type { AppDb } from '../db/index.js';
-import { duesAssessments, duesPayments, members } from '../db/schema.js';
+import { duesAssessments, duesPayments, members, user } from '../db/schema.js';
 import type { AppBindings } from '../env.js';
 
 export function createMeRoutes(
@@ -87,9 +90,41 @@ export function createMeRoutes(
                 name: currentUser.name,
                 role: currentUser.role,
                 memberId: currentUser.memberId,
+                privacyAcceptedAt: currentUser.privacyAcceptedAt,
+                privacyPolicyVersion: currentUser.privacyPolicyVersion,
             },
             member: memberData,
             dues: duesData,
+        });
+    });
+
+    router.post('/privacy-accept', async (c) => {
+        const db = getDb(c);
+        const currentUser = c.get('user');
+        if (!currentUser) {
+            return c.json({ error: 'Nicht angemeldet.' }, 401);
+        }
+
+        const body = await c.req.json().catch(() => null);
+        const parsed = AcceptPrivacyPolicySchema.safeParse(body);
+        if (!parsed.success) {
+            return c.json({ error: 'Ungültige Versionsangabe.' }, 400);
+        }
+
+        const now = new Date();
+        await db
+            .update(user)
+            .set({
+                privacyAcceptedAt: now,
+                privacyPolicyVersion: parsed.data.version,
+                updatedAt: now,
+            })
+            .where(eq(user.id, currentUser.id));
+
+        return c.json({
+            ok: true,
+            privacyAcceptedAt: now.getTime(),
+            privacyPolicyVersion: parsed.data.version,
         });
     });
 

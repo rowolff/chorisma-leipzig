@@ -98,6 +98,7 @@ export type GenerateRehearsals = z.infer<typeof GenerateRehearsalsSchema>;
 export const AcceptInvitationSchema = z.object({
     token: z.string().min(16).max(128),
     password: z.string().min(10).max(128),
+    privacyPolicyVersion: z.string().min(1).max(32).optional(),
 });
 export type AcceptInvitation = z.infer<typeof AcceptInvitationSchema>;
 
@@ -119,6 +120,8 @@ export const SessionUserSchema = z.object({
     name: z.string(),
     role: UserRoleSchema,
     memberId: z.string().nullable(),
+    privacyAcceptedAt: z.number().nullable().optional(),
+    privacyPolicyVersion: z.string().nullable().optional(),
 });
 export type SessionUser = z.infer<typeof SessionUserSchema>;
 

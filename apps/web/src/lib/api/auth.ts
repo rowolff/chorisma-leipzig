@@ -57,10 +57,22 @@ export async function verifyInvitation(
 export async function acceptInvitation(
 	token: string,
 	password: string,
+	privacyPolicyVersion?: string,
 ): Promise<{ ok: boolean; email: string }> {
 	return apiFetch<{ ok: boolean; email: string }>('/api/invitations/accept', {
 		method: 'POST',
-		body: JSON.stringify({ token, password }),
+		body: JSON.stringify({ token, password, privacyPolicyVersion }),
+	});
+}
+
+export async function acceptPrivacyPolicy(version: string): Promise<{
+	ok: boolean;
+	privacyAcceptedAt: number;
+	privacyPolicyVersion: string;
+}> {
+	return apiFetch('/api/me/privacy-accept', {
+		method: 'POST',
+		body: JSON.stringify({ version }),
 	});
 }
 

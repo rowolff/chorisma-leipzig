@@ -33,6 +33,8 @@ export function createAuthMiddleware(getDb: (c: { env: AppBindings['Bindings'] }
                 role: userTable.role,
                 memberId: userTable.memberId,
                 banned: userTable.banned,
+                privacyAcceptedAt: userTable.privacyAcceptedAt,
+                privacyPolicyVersion: userTable.privacyPolicyVersion,
             })
             .from(userTable)
             .where(eq(userTable.id, sessionData.user.id))
@@ -67,6 +69,8 @@ export function createAuthMiddleware(getDb: (c: { env: AppBindings['Bindings'] }
             role: dbUser.role as UserRole,
             memberId: dbUser.memberId,
             banned: dbUser.banned,
+            privacyAcceptedAt: dbUser.privacyAcceptedAt?.getTime() ?? null,
+            privacyPolicyVersion: dbUser.privacyPolicyVersion ?? null,
         });
         c.set('sessionId', sessionData.session.id);
 

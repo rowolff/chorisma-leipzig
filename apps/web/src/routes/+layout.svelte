@@ -3,15 +3,36 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { isBoardOrAdmin, ROLE_LABELS } from '@chorisma/shared';
+	import {
+		CURRENT_PRIVACY_POLICY_VERSION,
+		isBoardOrAdmin,
+		ROLE_LABELS,
+	} from '@chorisma/shared';
+	import { acceptPrivacyPolicy } from '$lib/api/auth';
+	import PrivacyNoticeModal from '$lib/components/PrivacyNoticeModal.svelte';
 	import { sessionStore } from '$lib/state/session.svelte';
+	import { initClientErrorTelemetry } from '$lib/telemetry';
+
+	const PRIVACY_STORAGE_KEY = 'chorisma_privacy_notice_version';
 
 	let { children } = $props();
 
-	const PUBLIC_ROUTES = ['/login', '/invite', '/forgot-password', '/reset-password'];
+	const PUBLIC_ROUTES = [
+		'/login',
+		'/invite',
+		'/forgot-password',
+		'/reset-password',
+		'/impressum',
+		'/datenschutz',
+	];
+	const LEGAL_ROUTES = ['/impressum', '/datenschutz'];
+
 	const currentPath = $derived(page.url.pathname);
 	const isPublicRoute = $derived(
 		PUBLIC_ROUTES.some((route) => currentPath.startsWith(route)),
+	);
+	const isLegalRoute = $derived(
+		LEGAL_ROUTES.some((route) => currentPath.startsWith(route)),
 	);
 	const showBoardNav = $derived(
 		sessionStore.user ? isBoardOrAdmin(sessionStore.user.role) : false,
@@ -24,7 +45,55 @@
 		return 'var(--chorisma-steel)';
 	});
 
+	let devicePrivacyVersion = $state<string | null>(null);
+	let privacyCheckedLocally = $state(false);
+	let syncingPrivacyToServer = $state(false);
+
+	const showPrivacyModal = $derived(
+		privacyCheckedLocally &&
+			!isLegalRoute &&
+			devicePrivacyVersion !== CURRENT_PRIVACY_POLICY_VERSION,
+	);
+
+	async function syncPrivacyToServerIfNeeded() {
+		const user = sessionStore.user;
+		if (
+			!user ||
+			syncingPrivacyToServer ||
+			devicePrivacyVersion !== CURRENT_PRIVACY_POLICY_VERSION ||
+			user.privacyPolicyVersion === CURRENT_PRIVACY_POLICY_VERSION
+		) {
+			return;
+		}
+		syncingPrivacyToServer = true;
+		try {
+			const res = await acceptPrivacyPolicy(CURRENT_PRIVACY_POLICY_VERSION);
+			if (sessionStore.profile) {
+				sessionStore.profile = {
+					...sessionStore.profile,
+					user: {
+						...sessionStore.profile.user,
+						privacyAcceptedAt: res.privacyAcceptedAt,
+						privacyPolicyVersion: res.privacyPolicyVersion,
+					},
+				};
+			}
+		} catch {
+			// Wird beim nächsten Login erneut synchronisiert
+		} finally {
+			syncingPrivacyToServer = false;
+		}
+	}
+
 	onMount(async () => {
+		initClientErrorTelemetry();
+		try {
+			devicePrivacyVersion = localStorage.getItem(PRIVACY_STORAGE_KEY);
+		} catch {
+			devicePrivacyVersion = null;
+		}
+		privacyCheckedLocally = true;
+
 		const profile = await sessionStore.refresh();
 		if (!profile && !isPublicRoute) {
 			const target = `${page.url.pathname}${page.url.search}`;
@@ -35,6 +104,30 @@
 			goto(`/login${redirectParam}`);
 		}
 	});
+
+	$effect(() => {
+		if (
+			sessionStore.user &&
+			devicePrivacyVersion === CURRENT_PRIVACY_POLICY_VERSION &&
+			sessionStore.user.privacyPolicyVersion !== CURRENT_PRIVACY_POLICY_VERSION
+		) {
+			void syncPrivacyToServerIfNeeded();
+		}
+	});
+
+	async function handleAcceptPrivacy() {
+		devicePrivacyVersion = CURRENT_PRIVACY_POLICY_VERSION;
+		try {
+			localStorage.setItem(PRIVACY_STORAGE_KEY, CURRENT_PRIVACY_POLICY_VERSION);
+		} catch {
+			// localStorage evtl. deaktiviert
+		}
+		await syncPrivacyToServerIfNeeded();
+	}
+
+	function reopenPrivacyNotice() {
+		devicePrivacyVersion = null;
+	}
 
 	async function handleLogout() {
 		await sessionStore.logout();
@@ -56,7 +149,7 @@
 	<header class="border-b border-[var(--color-border)] bg-[var(--color-canvas)] sticky top-0 z-20">
 		<div class="chorisma-container flex items-center justify-between gap-4 py-3">
 			<a
-				href="/"
+				href={sessionStore.user ? '/' : '/login'}
 				class="flex items-center gap-2.5 no-underline hover:opacity-90 shrink-0"
 				aria-label="CHORisma Leipzig Startseite"
 			>
@@ -123,11 +216,18 @@
 						Abmelden
 					</button>
 				</div>
+			{:else if isLegalRoute}
+				<a
+					href="/login"
+					class="min-h-[40px] px-3.5 inline-flex items-center text-sm font-semibold bg-[var(--color-primary)] text-white no-underline hover:bg-[var(--color-primary-hover)]"
+				>
+					Zur Anmeldung
+				</a>
 			{/if}
 		</div>
 	</header>
 
-	<main class="flex-1 chorisma-container py-6 pb-24 md:pb-10">
+	<main class="flex-1 chorisma-container py-6">
 		{#if sessionStore.loading && !isPublicRoute}
 			<div class="py-12 text-center text-[var(--color-ink-muted)]">
 				Lade Mitgliederbereich …
@@ -136,6 +236,32 @@
 			{@render children()}
 		{/if}
 	</main>
+
+	<!-- Dauerhaft erreichbarer Rechtliches-Footer (§ 5 DDG / Art. 13 DSGVO) -->
+	<footer
+		class="border-t border-[var(--color-border)] bg-[var(--color-surface)] text-xs text-[var(--color-ink-muted)] {sessionStore.user ? 'pb-20 md:pb-6' : 'pb-6'} pt-5"
+	>
+		<div class="chorisma-container flex flex-wrap items-center justify-between gap-3">
+			<span>© {new Date().getFullYear()} Chorisma e. V. Leipzig</span>
+			<div class="flex flex-wrap items-center gap-4">
+				<a href="/impressum" class="font-medium text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]">
+					Impressum
+				</a>
+				<a href="/datenschutz" class="font-medium text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]">
+					Datenschutz
+				</a>
+				{#if !isLegalRoute}
+					<button
+						type="button"
+						onclick={reopenPrivacyNotice}
+						class="font-medium text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] underline cursor-pointer bg-transparent border-0 p-0"
+					>
+						Datenschutzhinweis
+					</button>
+				{/if}
+			</div>
+		</div>
+	</footer>
 
 	<!-- Mobile Bottom Navigation -->
 	{#if sessionStore.user}
@@ -181,4 +307,6 @@
 			</div>
 		</nav>
 	{/if}
+
+	<PrivacyNoticeModal open={showPrivacyModal} onAccept={handleAcceptPrivacy} />
 </div>

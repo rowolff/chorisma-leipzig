@@ -63,6 +63,20 @@
 			accent: 'var(--chorisma-purple)',
 		},
 	];
+
+	const visibleModules = $derived(
+		sessionStore.user?.role === 'admin'
+			? [
+					...modules,
+					{
+						href: '/board/errors',
+						title: 'Fehlerlogs (Admin)',
+						desc: 'Anonymisierte Client- & Server-Fehlerprotokolle (ohne PII, max. 30 Tage Aufbewahrung).',
+						accent: 'var(--color-danger)',
+					},
+				]
+			: modules,
+	);
 </script>
 
 <svelte:head>
@@ -114,7 +128,7 @@
 	{/if}
 
 	<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-		{#each modules as mod}
+		{#each visibleModules as mod}
 			<a
 				href={mod.href}
 				class="block border border-[var(--color-border)] bg-[var(--color-canvas)] hover:bg-[var(--color-surface)] p-5 no-underline transition-colors"

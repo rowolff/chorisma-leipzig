@@ -16,6 +16,12 @@ import { createDirectoryRoutes } from './routes/directory.js';
 import { createInvitationRoutes } from './routes/invitations.js';
 import { createMeRoutes } from './routes/me.js';
 import { createRehearsalRoutes } from './routes/rehearsals.js';
+import {
+    createBoardTelemetryRoutes,
+    createPublicTelemetryRoutes,
+    recordAnonymizedError,
+} from './routes/telemetry.js';
+import { sanitizeRoutePath, scrubPii } from './lib/pii-scrub.js';
 
 export function createApp(dbOverride?: AppDb) {
     const app = new Hono<AppBindings>();
@@ -75,6 +81,9 @@ export function createApp(dbOverride?: AppDb) {
     // Einladungs-Verifizierung & -Annahme (öffentlich mit Einmal-Token)
     app.route('/api/invitations', createInvitationRoutes(getDb));
 
+    // Anonymisierte Fehler-Telemetrie (öffentlich für Pre-Login-Fehler, ohne PII)
+    app.route('/api/telemetry', createPublicTelemetryRoutes(getDb));
+
     // Geschützte API-Routen
     const { requireAuth, requirePermission } = createAuthMiddleware(getDb);
 
@@ -121,6 +130,44 @@ export function createApp(dbOverride?: AppDb) {
     app.use('/api/board/birthdays', requirePermission('birthdays:manage'));
     app.use('/api/board/birthdays/*', requirePermission('birthdays:manage'));
     app.route('/api/board/birthdays', createBoardBirthdayRoutes(getDb));
+
+    app.use('/api/board/telemetry', requirePermission('admin:manage_roles'));
+    app.use('/api/board/telemetry/*', requirePermission('admin:manage_roles'));
+    app.route('/api/board/telemetry', createBoardTelemetryRoutes(getDb));
+
+    // Globaler, PII-freier Error-Handler für unerwartete Serverfehler
+    app.onError(async (err, c) => {
+        const route = sanitizeRoutePath(c.req.path);
+        const safeMessage = scrubPii(err.message || 'Internal Server Error', 500);
+        const safeStack = err.stack ? scrubPii(err.stack, 3500) : null;
+
+        console.error(
+            JSON.stringify({
+                event: 'api_unhandled_error',
+                route,
+                method: c.req.method,
+                message: safeMessage,
+            }),
+        );
+
+        try {
+            await recordAnonymizedError(getDb(c), {
+                source: 'server_error',
+                severity: 'error',
+                message: safeMessage,
+                stack: safeStack,
+                route,
+                statusCode: 500,
+            });
+        } catch {
+            // Telemetrie-Ausfall darf niemals die Fehlerantwort blockieren
+        }
+
+        return c.json(
+            { error: 'Ein interner Serverfehler ist aufgetreten.' },
+            500,
+        );
+    });
 
     return app;
 }

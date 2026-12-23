@@ -103,6 +103,8 @@ export const user = sqliteTable('user', {
         .references(() => members.id, { onDelete: 'set null' }),
     banned: integer('banned', { mode: 'boolean' }).notNull().default(false),
     banReason: text('ban_reason'),
+    privacyAcceptedAt: integer('privacy_accepted_at', { mode: 'timestamp_ms' }),
+    privacyPolicyVersion: text('privacy_policy_version'),
     createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
     updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
 });
@@ -372,6 +374,38 @@ export const birthdayGifts = sqliteTable(
     ],
 );
 
+// ============================================================================
+// 7. Anonymisierte App-Fehlertelemetrie (ohne PII, max. 30 Tage Aufbewahrung)
+// ============================================================================
+
+export const appErrorLogs = sqliteTable(
+    'app_error_logs',
+    {
+        id: text('id').primaryKey(),
+        source: text('source', {
+            enum: [
+                'window_error',
+                'unhandled_rejection',
+                'svelte_error',
+                'api_error',
+                'server_error',
+            ],
+        }).notNull(),
+        severity: text('severity', { enum: ['error', 'warn'] })
+            .notNull()
+            .default('error'),
+        message: text('message').notNull(),
+        stack: text('stack'),
+        route: text('route').notNull(),
+        statusCode: integer('status_code'),
+        browserFamily: text('browser_family'),
+        osFamily: text('os_family'),
+        appVersion: text('app_version'),
+        createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+    },
+    (table) => [index('app_error_logs_created_at_idx').on(table.createdAt)],
+);
+
 export const schema = {
     members,
     user,
@@ -386,6 +420,7 @@ export const schema = {
     duesAssessments,
     duesPayments,
     birthdayGifts,
+    appErrorLogs,
 };
 
 export type Schema = typeof schema;

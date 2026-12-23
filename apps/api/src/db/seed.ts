@@ -7,6 +7,7 @@ import { hashPassword } from 'better-auth/crypto';
 import type { MemberStatus, Tariff, UserRole, VoiceGroup } from '@chorisma/shared';
 import {
     account,
+    appErrorLogs,
     birthdayGifts,
     duesAssessments,
     duesPayments,
@@ -711,6 +712,7 @@ export async function seedDatabase(
     now = new Date(),
 ): Promise<SeedResult> {
     // 1. Bestehende Testdaten in FK-sicherer Reihenfolge leeren
+    db.delete(appErrorLogs).run();
     db.delete(birthdayGifts).run();
     db.delete(duesPayments).run();
     db.delete(duesAssessments).run();

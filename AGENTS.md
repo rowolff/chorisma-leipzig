@@ -13,7 +13,7 @@ Die Anwendung löst die bisherige Google-Sheets-Mitgliederverwaltung ab und wird
 
 ## 3. Design & UI-Leitlinien
 - **Visuelle Orientierung:** Angelehnt an **https://www.chorisma-leipzig.de/** (moderne, gut lesbare Sans-Serif-Typografie, klare Hierarchie, freundliche Vereinsästhetik ohne Überladung).
-- **Design Tokens & Logo:** Zentrale CSS Design Tokens in `apps/web/src/lib/styles/tokens.css` (weiße Grundfläche `#ffffff`, Nebenfläche `#f7f8f8`, Vereinsblau `#336799` / `#3398cc`, charakteristische 6-Farben-Leiste `#ffcc00`, `#ff9900`, `#ff6600`, `#9966ff`, `#336799`, `#3398cc`, Schriftarten `Raleway` & `Source Sans 3`, Containerbreite `1000px`). Im Header wird das transparente `CHORisma`-Cutout-Logo (`apps/web/static/logo.png`) mit dynamischer Bereichs-Hintergrundfarbe analog zur Website eingebunden.
+- **Design Tokens & Logo:** Zentrale CSS Design Tokens in `apps/web/src/lib/styles/tokens.css` (weiße Grundfläche `#ffffff`, Nebenfläche `#f7f8f8`, Vereinsblau `#336799` / `#3398cc`, charakteristische 6-Farben-Leiste `#ffcc00`, `#ff9900`, `#ff6600`, `#9966ff`, `#336799`, `#3398cc`, lokal self-gehostete Schriftarten `@fontsource/raleway` & `@fontsource/source-sans-3` ohne externe Google-Fonts-Requests, Containerbreite `1000px`). Im Header wird das transparente `CHORisma`-Cutout-Logo (`apps/web/static/logo.png`) mit dynamischer Bereichs-Hintergrundfarbe analog zur Website eingebunden.
 - **Mobile-First:** Mitglieder nutzen die App primär am Smartphone (Abmeldung vor der Probe, QR-Code-Scan am Donnerstagabend, News lesen). Große Touch-Targets, schnelle Ladezeiten, klare Status-Badges.
 - **Sprache der UI:** Durchgehend Deutsch (`de-DE`, Datumsformat `TT.MM.JJJJ`, Währung `€`).
 
@@ -31,6 +31,11 @@ Die Anwendung löst die bisherige Google-Sheets-Mitgliederverwaltung ab und wird
 4. **Geldbeträge & Daten:**
    - Beträge immer als Integer in Cent speichern (z. B. `20000` = 200,00 €).
    - Kalendertage (`birthday`, `rehearsalDate`, `joinedAt`, `leftAt`, `paidAt`) als `YYYY-MM-DD`-String speichern; echte Zeitstempel als Unix-Timestamp.
+5. **Rechtliches, Cookies & Datenschutz-Telemetrie (DSGVO / TDDDG):**
+   - Keine externen Drittanbieter-Ressourcen oder Marketing-/Tracking-Cookies (ausschließlich technisch notwendiges `HttpOnly`-Session-Cookie nach § 25 Abs. 2 Nr. 2 TDDDG sowie lokal self-gehostete Fonts → kein kommerzielles Cookie-Banner nötig).
+   - Öffentliche Pflichtseiten `/impressum` (Chorisma e. V., VR 3338) und `/datenschutz` (Art. 13 DSGVO) jederzeit im Footer verlinkt.
+   - Versionierter Erstbesuchs-Datenschutzhinweis je neuem Gerät (`localStorage` + `CURRENT_PRIVACY_POLICY_VERSION` in `packages/shared/src/legal.ts`) kombiniert mit serverseitiger Dokumentation (`user.privacy_accepted_at` / `user.privacy_policy_version` über `POST /api/me/privacy-accept` und `/invite`).
+   - Anonymisierte Fehler-Telemetrie ohne PII (`app_error_logs`, `POST /api/telemetry/error`, automatische PII-Maskierung & Query-Token-Entfernung in `apps/api/src/lib/pii-scrub.ts`, max. 30 Tage Aufbewahrung, Admin-Ansicht unter `/board/errors`).
 
 ## 5. Phasenplan
 

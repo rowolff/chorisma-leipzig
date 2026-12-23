@@ -1,6 +1,9 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { ROLE_LABELS } from '@chorisma/shared';
+	import {
+		CURRENT_PRIVACY_POLICY_VERSION,
+		ROLE_LABELS,
+	} from '@chorisma/shared';
 	import {
 		acceptInvitation,
 		verifyInvitation,
@@ -15,6 +18,7 @@
 
 	let password = $state('');
 	let passwordRepeat = $state('');
+	let privacyChecked = $state(false);
 	let submitting = $state(false);
 	let submitError = $state<string | null>(null);
 	let activatedEmail = $state<string | null>(null);
@@ -53,9 +57,25 @@
 			submitError = 'Die beiden Passwörter stimmen nicht überein.';
 			return;
 		}
+		if (!privacyChecked) {
+			submitError = 'Bitte bestätige die Kenntnisnahme der Datenschutzerklärung.';
+			return;
+		}
 		submitting = true;
 		try {
-			const res = await acceptInvitation(token, password);
+			const res = await acceptInvitation(
+				token,
+				password,
+				CURRENT_PRIVACY_POLICY_VERSION,
+			);
+			try {
+				localStorage.setItem(
+					'chorisma_privacy_notice_version',
+					CURRENT_PRIVACY_POLICY_VERSION,
+				);
+			} catch {
+				// localStorage evtl. deaktiviert
+			}
 			activatedEmail = res.email;
 		} catch (err) {
 			submitError =
@@ -158,6 +178,21 @@
 						class="w-full min-h-[44px] px-3 bg-[var(--color-surface)] border border-[var(--color-border-strong)]"
 					/>
 				</div>
+				<label class="flex items-start gap-2.5 text-xs text-[var(--color-ink-muted)] cursor-pointer">
+					<input
+						type="checkbox"
+						required
+						bind:checked={privacyChecked}
+						class="mt-0.5 w-4 h-4 accent-[var(--color-primary)] shrink-0"
+					/>
+					<span>
+						Ich habe die
+						<a href="/datenschutz" target="_blank" class="font-semibold underline">
+							Datenschutzerklärung
+						</a>
+						zur Kenntnis genommen.
+					</span>
+				</label>
 				<button
 					type="submit"
 					disabled={submitting}

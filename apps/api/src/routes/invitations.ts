@@ -145,6 +145,8 @@ export function createInvitationRoutes(
             role: invite.role,
             memberId: member.id,
             banned: false,
+            privacyAcceptedAt: parsed.data.privacyPolicyVersion ? now : null,
+            privacyPolicyVersion: parsed.data.privacyPolicyVersion ?? null,
             createdAt: now,
             updatedAt: now,
         });

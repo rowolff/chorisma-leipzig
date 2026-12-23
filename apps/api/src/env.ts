@@ -19,6 +19,8 @@ export interface AuthContextUser {
     role: UserRole;
     memberId: string | null;
     banned: boolean;
+    privacyAcceptedAt: number | null;
+    privacyPolicyVersion: string | null;
 }
 
 export interface AppVariables {
