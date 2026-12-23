@@ -25,6 +25,7 @@ migrations_dir = "drizzle"
 # --- STAGING (nur Fantasiedaten!) ---
 [env.staging]
 name = "chorisma-api-staging"
+workers_dev = false
 
 [env.staging.vars]
 APP_ENV = "staging"
@@ -44,6 +45,7 @@ migrations_dir = "drizzle"
 # --- PRODUCTION (echte Vereinsdaten, Seed hart deaktiviert) ---
 [env.production]
 name = "chorisma-api-prod"
+workers_dev = false
 
 [env.production.vars]
 APP_ENV = "production"
