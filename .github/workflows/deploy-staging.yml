@@ -76,4 +76,4 @@ jobs:
 
       - name: Web-App auf Cloudflare Pages (chorisma-web-staging) deployen
         working-directory: apps/web
-        run: npx wrangler pages deploy .svelte-kit/cloudflare --project-name=chorisma-web-staging --branch=main
+        run: ../api/node_modules/.bin/wrangler pages deploy .svelte-kit/cloudflare --project-name=chorisma-web-staging --branch=main
