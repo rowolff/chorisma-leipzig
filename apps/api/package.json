@@ -10,6 +10,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate:local": "wrangler d1 migrations apply chorisma-db-local --local",
     "db:seed:local": "APP_ENV=local ALLOW_SEED=true tsx src/db/seed.ts",
+    "db:seed:staging:sql": "APP_ENV=staging ALLOW_SEED=true tsx src/db/export-staging-seed-sql.ts .wrangler/staging-seed.sql",
     "db:reset:local": "rm -rf .wrangler/state/v3/d1 && pnpm db:migrate:local && pnpm db:seed:local"
   },
   "dependencies": {

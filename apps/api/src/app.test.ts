@@ -14,6 +14,7 @@ import {
     DEV_SEED_PASSWORD,
     seedDatabase,
 } from './db/seed.js';
+import { generateFantasySeedSql } from './db/export-staging-seed-sql.js';
 import type { Env } from './env.js';
 
 const testEnv: Env = {
@@ -100,6 +101,32 @@ describe('Seed Guard (AGENTS.md §4.1)', () => {
         expect(() =>
             assertSeedAllowed({ APP_ENV: 'staging', ALLOW_SEED: 'true' }),
         ).not.toThrow();
+    });
+
+    it('erzeugt gültiges, FK-sicheres Staging-Seed-SQL inkl. Login-Accounts', async () => {
+        const sql = await generateFantasySeedSql();
+        expect(sql).toContain('admin@example.test');
+        expect(sql).toContain('vorstand@example.test');
+        expect(sql).toContain('mitglied@example.test');
+        expect(sql).not.toContain('BEGIN TRANSACTION');
+
+        const freshSqlite = new Database(':memory:');
+        freshSqlite.pragma('foreign_keys = ON');
+        applyDrizzleMigrations(freshSqlite);
+        freshSqlite.exec(sql);
+        const memberCount = (
+            freshSqlite.prepare('SELECT count(*) as c FROM members').get() as {
+                c: number;
+            }
+        ).c;
+        const userCount = (
+            freshSqlite.prepare('SELECT count(*) as c FROM user').get() as {
+                c: number;
+            }
+        ).c;
+        freshSqlite.close();
+        expect(memberCount).toBe(28);
+        expect(userCount).toBe(3);
     });
 });
 
