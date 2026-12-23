@@ -1,0 +1,18 @@
+{
+  "name": "CHORisma Leipzig e.V.",
+  "short_name": "CHORisma",
+  "description": "Mitglieder- und Vereins-App von CHORisma Leipzig e.V.",
+  "lang": "de-DE",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#336799",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

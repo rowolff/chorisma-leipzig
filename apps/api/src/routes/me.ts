@@ -1,0 +1,138 @@
+import { Hono } from 'hono';
+import { and, desc, eq, sql } from 'drizzle-orm';
+import { UpdateMyProfileSchema } from '@chorisma/shared';
+import type { AppDb } from '../db/index.js';
+import { duesAssessments, duesPayments, members } from '../db/schema.js';
+import type { AppBindings } from '../env.js';
+
+export function createMeRoutes(
+    getDb: (c: { env: AppBindings['Bindings'] }) => AppDb,
+) {
+    const router = new Hono<AppBindings>();
+
+    router.get('/', async (c) => {
+        const db = getDb(c);
+        const currentUser = c.get('user');
+        if (!currentUser) {
+            return c.json({ error: 'Nicht angemeldet.' }, 401);
+        }
+
+        let memberData = null;
+        let duesData = null;
+
+        if (currentUser.memberId) {
+            const [memberRow] = await db
+                .select({
+                    id: members.id,
+                    memberNumber: members.memberNumber,
+                    status: members.status,
+                    firstName: members.firstName,
+                    lastName: members.lastName,
+                    nameTag: members.nameTag,
+                    voiceGroup: members.voiceGroup,
+                    email: members.email,
+                    phone: members.phone,
+                    address: members.address,
+                    birthday: members.birthday,
+                    chocolateWish: members.chocolateWish,
+                    photoConsent: members.photoConsent,
+                    tariff: members.tariff,
+                    paymentInterval: members.paymentInterval,
+                    joinedAt: members.joinedAt,
+                })
+                .from(members)
+                .where(eq(members.id, currentUser.memberId))
+                .limit(1);
+
+            if (memberRow) {
+                memberData = memberRow;
+
+                const [latestAssessment] = await db
+                    .select()
+                    .from(duesAssessments)
+                    .where(eq(duesAssessments.memberId, memberRow.id))
+                    .orderBy(desc(duesAssessments.year))
+                    .limit(1);
+
+                if (latestAssessment) {
+                    const [paymentSum] = await db
+                        .select({
+                            totalPaid: sql<number>`coalesce(sum(${duesPayments.amountCents}), 0)`,
+                        })
+                        .from(duesPayments)
+                        .where(
+                            and(
+                                eq(duesPayments.assessmentId, latestAssessment.id),
+                                eq(duesPayments.memberId, memberRow.id),
+                            ),
+                        );
+
+                    const amountPaidCents = Number(paymentSum?.totalPaid ?? 0);
+                    duesData = {
+                        year: latestAssessment.year,
+                        tariff: latestAssessment.tariff,
+                        amountDueCents: latestAssessment.amountDueCents,
+                        amountPaidCents,
+                        balanceCents:
+                            latestAssessment.amountDueCents - amountPaidCents,
+                    };
+                }
+            }
+        }
+
+        return c.json({
+            user: {
+                id: currentUser.id,
+                email: currentUser.email,
+                name: currentUser.name,
+                role: currentUser.role,
+                memberId: currentUser.memberId,
+            },
+            member: memberData,
+            dues: duesData,
+        });
+    });
+
+    router.patch('/', async (c) => {
+        const db = getDb(c);
+        const currentUser = c.get('user');
+        if (!currentUser?.memberId) {
+            return c.json(
+                { error: 'Kein verknüpftes Mitgliederprofil vorhanden.' },
+                404,
+            );
+        }
+
+        const body = await c.req.json().catch(() => null);
+        const parsed = UpdateMyProfileSchema.safeParse(body);
+        if (!parsed.success) {
+            return c.json(
+                {
+                    error: 'Ungültige Eingabedaten.',
+                    details: parsed.error.flatten(),
+                },
+                400,
+            );
+        }
+
+        const updates: Partial<typeof members.$inferInsert> = {
+            updatedAt: new Date(),
+        };
+        if (parsed.data.address !== undefined) updates.address = parsed.data.address;
+        if (parsed.data.phone !== undefined) updates.phone = parsed.data.phone;
+        if (parsed.data.chocolateWish !== undefined)
+            updates.chocolateWish = parsed.data.chocolateWish;
+        if (parsed.data.nameTag !== undefined) updates.nameTag = parsed.data.nameTag;
+        if (parsed.data.photoConsent !== undefined)
+            updates.photoConsent = parsed.data.photoConsent;
+
+        await db
+            .update(members)
+            .set(updates)
+            .where(eq(members.id, currentUser.memberId));
+
+        return c.json({ ok: true });
+    });
+
+    return router;
+}

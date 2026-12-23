@@ -1,0 +1,3 @@
+# Kopiere diese Datei nach .dev.vars für lokale Entwicklung (niemals committen!)
+BETTER_AUTH_SECRET="local-dev-only-secret-change-in-staging-and-prod-32chars"
+BETTER_AUTH_URL="http://localhost:8787"

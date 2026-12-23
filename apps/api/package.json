@@ -1,0 +1,33 @@
+{
+  "name": "@chorisma/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --port 8787",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate:local": "wrangler d1 migrations apply chorisma-db-local --local",
+    "db:seed:local": "APP_ENV=local ALLOW_SEED=true tsx src/db/seed.ts",
+    "db:reset:local": "rm -rf .wrangler/state/v3/d1 && pnpm db:migrate:local && pnpm db:seed:local"
+  },
+  "dependencies": {
+    "@chorisma/shared": "workspace:*",
+    "better-auth": "^1.2.8",
+    "drizzle-orm": "^0.45.2",
+    "hono": "^4.7.10",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250520.0",
+    "@types/better-sqlite3": "^7.6.13",
+    "@types/node": "^26.6.12",
+    "better-sqlite3": "^13.2.0",
+    "drizzle-kit": "^0.31.4",
+    "tsx": "^4.19.4",
+    "typescript": "^5.8.3",
+    "vitest": "^4.1.0",
+    "wrangler": "^4.177.0"
+  }
+}

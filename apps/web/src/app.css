@@ -1,0 +1,53 @@
+@import 'tailwindcss';
+@import './lib/styles/tokens.css';
+
+@layer base {
+	html {
+		font-family: var(--font-sans);
+		color: var(--color-ink);
+		background-color: var(--color-canvas);
+		-webkit-font-smoothing: antialiased;
+	}
+
+	h1,
+	h2,
+	h3,
+	h4 {
+		font-family: var(--font-heading);
+		color: var(--color-ink);
+		line-height: 1.2;
+	}
+
+	a {
+		color: var(--color-link);
+	}
+
+	a:hover {
+		color: var(--color-link-hover);
+	}
+
+	:focus-visible {
+		outline: 3px solid var(--color-focus);
+		outline-offset: 2px;
+	}
+}
+
+.chorisma-container {
+	width: 100%;
+	max-width: var(--container-max-width);
+	margin-inline: auto;
+	padding-inline: 1rem;
+}
+
+@media (min-width: 768px) {
+	.chorisma-container {
+		padding-inline: 1.5625rem; /* 25px wie chorisma-leipzig.de */
+	}
+}
+
+.chorisma-rainbow-bar {
+	display: grid;
+	grid-template-columns: repeat(6, 1fr);
+	height: 5px;
+	width: 100%;
+}

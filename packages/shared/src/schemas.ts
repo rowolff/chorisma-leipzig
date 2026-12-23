@@ -14,6 +14,7 @@ export const MemberStatusSchema = z.enum([
     'paused',          // Inaktiv / Pausiert
     'left',            // Ausgetreten (Archiv)
 ]);
+export type MemberStatus = z.infer<typeof MemberStatusSchema>;
 
 export const VoiceGroupSchema = z.enum([
     'Sopran 1', 'Sopran 2',
@@ -23,11 +24,27 @@ export const VoiceGroupSchema = z.enum([
     'Chorleitung',
     'Passiv / Keine',
 ]);
+export type VoiceGroup = z.infer<typeof VoiceGroupSchema>;
+
+export const VOICE_GROUPS = VoiceGroupSchema.options;
+export const SINGING_VOICE_GROUPS = [
+    'Sopran 1',
+    'Sopran 2',
+    'Alt 1',
+    'Alt 2',
+    'Tenor 1',
+    'Tenor 2',
+    'Bass 1',
+    'Bass 2',
+] as const;
 
 export const TariffSchema = z.enum(['full', 'reduced', 'exempt']);
+export type Tariff = z.infer<typeof TariffSchema>;
+
 export const PaymentIntervalSchema = z.enum([
     'yearly', 'half_yearly', 'quarterly', 'monthly', 'none',
 ]);
+export type PaymentInterval = z.infer<typeof PaymentIntervalSchema>;
 
 // --- Datenschutz-Projektion: Chorliste für normale Mitglieder ---
 // Bewusst OHNE Adresse, Telefonnummer, E-Mail, Geburtstag oder Beitrag!
@@ -48,18 +65,25 @@ export const UpdateMyProfileSchema = z.object({
     nameTag: z.string().max(80).optional(),
     photoConsent: z.boolean().optional(),
 });
+export type UpdateMyProfile = z.infer<typeof UpdateMyProfileSchema>;
 
 // --- Proben, Abmeldung & QR-Check-in ---
+export const RehearsalStatusSchema = z.enum(['scheduled', 'cancelled', 'completed']);
+export type RehearsalStatus = z.infer<typeof RehearsalStatusSchema>;
+
 export const RsvpStatusSchema = z.enum(['none', 'attending', 'excused']);
+export type RsvpStatus = z.infer<typeof RsvpStatusSchema>;
 
 export const SubmitRsvpSchema = z.object({
     status: z.enum(['attending', 'excused']),
     note: z.string().max(300).optional(),
 });
+export type SubmitRsvp = z.infer<typeof SubmitRsvpSchema>;
 
 export const QrCheckinSchema = z.object({
     token: z.string().min(16).max(128),
 });
+export type QrCheckin = z.infer<typeof QrCheckinSchema>;
 
 export const GenerateRehearsalsSchema = z.object({
     fromDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -68,6 +92,14 @@ export const GenerateRehearsalsSchema = z.object({
     endTime: z.string().regex(/^\d{2}:\d{2}$/).default('21:00'),
     location: z.string().max(200).optional(),
 });
+export type GenerateRehearsals = z.infer<typeof GenerateRehearsalsSchema>;
+
+// --- Invite-Only Auth ---
+export const AcceptInvitationSchema = z.object({
+    token: z.string().min(16).max(128),
+    password: z.string().min(10).max(128),
+});
+export type AcceptInvitation = z.infer<typeof AcceptInvitationSchema>;
 
 // --- Vorbereitet für spätere Phase: Newsfeed ---
 export const CreateNewsPostSchema = z.object({
@@ -78,3 +110,62 @@ export const CreateNewsPostSchema = z.object({
     targetAudience: z.enum(['active', 'active_and_passive', 'all_with_trials']).default('active'),
     attachmentIds: z.array(z.string().uuid()).max(5).default([]),
 });
+export type CreateNewsPost = z.infer<typeof CreateNewsPostSchema>;
+
+// --- API Response-Typen (Phase 1 Fundament) ---
+export const SessionUserSchema = z.object({
+    id: z.string(),
+    email: z.string().email(),
+    name: z.string(),
+    role: UserRoleSchema,
+    memberId: z.string().nullable(),
+});
+export type SessionUser = z.infer<typeof SessionUserSchema>;
+
+export const MyProfileResponseSchema = z.object({
+    user: SessionUserSchema,
+    member: z
+        .object({
+            id: z.string(),
+            memberNumber: z.string().nullable(),
+            status: MemberStatusSchema,
+            firstName: z.string(),
+            lastName: z.string(),
+            nameTag: z.string().nullable(),
+            voiceGroup: VoiceGroupSchema.nullable(),
+            email: z.string().nullable(),
+            phone: z.string().nullable(),
+            address: z.string().nullable(),
+            birthday: z.string().nullable(),
+            chocolateWish: z.string().nullable(),
+            photoConsent: z.boolean(),
+            tariff: TariffSchema,
+            paymentInterval: PaymentIntervalSchema,
+            joinedAt: z.string().nullable(),
+        })
+        .nullable(),
+    dues: z
+        .object({
+            year: z.number().int(),
+            tariff: TariffSchema,
+            amountDueCents: z.number().int(),
+            amountPaidCents: z.number().int(),
+            balanceCents: z.number().int(),
+        })
+        .nullable(),
+});
+export type MyProfileResponse = z.infer<typeof MyProfileResponseSchema>;
+
+export const UpcomingRehearsalSchema = z.object({
+    id: z.string(),
+    rehearsalDate: z.string(),
+    startTime: z.string(),
+    endTime: z.string(),
+    title: z.string(),
+    location: z.string().nullable(),
+    status: RehearsalStatusSchema,
+    myRsvpStatus: RsvpStatusSchema,
+    myRsvpNote: z.string().nullable(),
+    checkedInAt: z.number().nullable(),
+});
+export type UpcomingRehearsal = z.infer<typeof UpcomingRehearsalSchema>;

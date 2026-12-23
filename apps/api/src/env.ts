@@ -1,0 +1,32 @@
+import type { UserRole } from '@chorisma/shared';
+
+export interface Env {
+    DB: D1Database;
+    APP_ENV: 'local' | 'staging' | 'production' | string;
+    APP_URL: string;
+    EMAIL_MODE: 'mock' | 'live' | string;
+    EMAIL_FROM: string;
+    EMAIL_REPLY_TO: string;
+    ALLOW_SEED: string;
+    BETTER_AUTH_SECRET?: string;
+    BETTER_AUTH_URL?: string;
+}
+
+export interface AuthContextUser {
+    id: string;
+    email: string;
+    name: string;
+    role: UserRole;
+    memberId: string | null;
+    banned: boolean;
+}
+
+export interface AppVariables {
+    user: AuthContextUser | null;
+    sessionId: string | null;
+}
+
+export interface AppBindings {
+    Bindings: Env;
+    Variables: AppVariables;
+}

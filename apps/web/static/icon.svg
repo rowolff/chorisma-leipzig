@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">
+  <rect width="192" height="192" fill="#336799" />
+  <rect x="0" y="0" width="32" height="18" fill="#ffcc00" />
+  <rect x="32" y="0" width="32" height="18" fill="#ff9900" />
+  <rect x="64" y="0" width="32" height="18" fill="#ff6600" />
+  <rect x="96" y="0" width="32" height="18" fill="#9966ff" />
+  <rect x="128" y="0" width="32" height="18" fill="#336799" />
+  <rect x="160" y="0" width="32" height="18" fill="#3398cc" />
+  <text
+    x="96"
+    y="120"
+    text-anchor="middle"
+    fill="#ffffff"
+    font-family="Raleway, 'Source Sans 3', sans-serif"
+    font-size="44"
+    font-weight="700"
+    letter-spacing="-1"
+  >CHOR</text>
+  <text
+    x="96"
+    y="152"
+    text-anchor="middle"
+    fill="#ffcc00"
+    font-family="Raleway, sans-serif"
+    font-size="24"
+    font-weight="600"
+    letter-spacing="2"
+  >isma</text>
+</svg>

@@ -1,3 +1,34 @@
-# chorisma-leipzig
-# chorisma-leipzig
-# chorisma-leipzig
+# CHORisma Leipzig e.V. – Mitglieder- & Vereins-App
+
+API-first Web-App (PWA) für **CHORisma Leipzig e.V.** auf Basis eines `pnpm`-Monorepos:
+
+- `packages/shared`: Gemeinsame Zod-Schemas, TypeScript-Typen, Rollen/Berechtigungen und Formatierer (`de-DE`, `€`).
+- `apps/api`: Hono (TypeScript) auf Cloudflare Workers + Cloudflare D1 (SQLite) mit Drizzle ORM + Better Auth (strictly Invite-Only, `HttpOnly`-Cookies & Bearer-Tokens).
+- `apps/web`: SvelteKit (Svelte 5 Runes), TypeScript, Tailwind CSS v4, PWA-Manifest und CHORisma-Design-Tokens (`apps/web/src/lib/styles/tokens.css`).
+
+## Lokaler Schnellstart (nur Fantasiedaten!)
+
+Voraussetzung: Node.js `v26.15.1` (siehe `.nvmrc`) und `pnpm`.
+
+1. Abhängigkeiten installieren:
+   ```bash
+   pnpm install
+   ```
+2. Lokale D1-Datenbank migrieren und mit Fantasiedaten befüllen:
+   ```bash
+   pnpm db:migrate:local
+   pnpm db:seed:local
+   ```
+3. API (`http://localhost:8787`) und Web-App (`http://localhost:5173`) gemeinsam starten:
+   ```bash
+   pnpm dev
+   ```
+
+### Lokale Demo-Zugänge (Passwort: `ChorismaDev2026!`)
+- `admin@example.test` (Rolle: `admin`)
+- `vorstand@example.test` (Rolle: `board`)
+- `mitglied@example.test` (Rolle: `member`)
+
+## Qualitätssicherung
+- `pnpm typecheck` – TypeScript- & Svelte-Prüfung über alle Workspaces
+- `pnpm test` – Vitest-Tests (Seed-Guard, Invite-Only Auth, RBAC, Directory-Datenschutz, QR-Check-in-Zeitfenster)
