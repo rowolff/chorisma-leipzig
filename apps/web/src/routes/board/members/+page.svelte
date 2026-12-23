@@ -17,6 +17,7 @@
 		createBoardMember,
 		fetchBoardMemberDetail,
 		fetchBoardMembers,
+		revokeBoardInvitation,
 		updateBoardMember,
 		updateBoardMemberRole,
 		type BoardMemberDetail,
@@ -38,6 +39,9 @@
 	let detail = $state<BoardMemberDetail | null>(null);
 	let loadingDetail = $state(false);
 	let createdInviteUrl = $state<string | null>(null);
+	let inviteRole = $state<UserRole>('member');
+	let inviting = $state(false);
+	let copiedInvite = $state(false);
 
 	// Formular: Statuswechsel
 	let nextStatus = $state<MemberStatus>('active');
@@ -87,11 +91,15 @@
 		loadMembers();
 	});
 
-	async function openDetail(id: string) {
+	async function openDetail(id: string, preserveFeedback = false) {
 		selectedId = id;
 		loadingDetail = true;
-		createdInviteUrl = null;
-		feedback = null;
+		if (!preserveFeedback) {
+			createdInviteUrl = null;
+			feedback = null;
+			inviteRole = 'member';
+			copiedInvite = false;
+		}
 		try {
 			const data = await fetchBoardMemberDetail(id);
 			detail = data;
@@ -163,7 +171,7 @@
 				notes: editNotes,
 			});
 			feedback = 'Stammdaten gespeichert.';
-			await Promise.all([loadMembers(), openDetail(selectedId)]);
+			await Promise.all([loadMembers(), openDetail(selectedId, true)]);
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'Speichern fehlgeschlagen.';
 		}
@@ -185,27 +193,52 @@
 				nextStatus === 'left'
 					? 'Austritt gespeichert und verknüpfter Account gesperrt.'
 					: `Status auf "${MEMBER_STATUS_LABELS[nextStatus]}" aktualisiert.`;
-			await Promise.all([loadMembers(), openDetail(selectedId)]);
+			await Promise.all([loadMembers(), openDetail(selectedId, true)]);
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'Statuswechsel fehlgeschlagen.';
 		}
 	}
 
-	async function handleInvite(role: UserRole = 'member') {
+	async function handleInvite() {
 		if (!selectedId) return;
 		error = null;
 		createdInviteUrl = null;
+		copiedInvite = false;
+		inviting = true;
 		try {
 			const res = await createBoardInvitation({
 				memberId: selectedId,
-				role,
+				role: inviteRole,
 				expiresInDays: 14,
 			});
 			createdInviteUrl = res.invitation.inviteUrl;
-			feedback = 'Einladungslink erstellt (und im lokalen Modus im API-Log ausgegeben).';
-			await openDetail(selectedId);
+			feedback = 'Einladungslink erfolgreich erstellt!';
+			await openDetail(selectedId, true);
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'Einladung fehlgeschlagen.';
+		} finally {
+			inviting = false;
+		}
+	}
+
+	async function handleCopyInvite() {
+		if (!createdInviteUrl) return;
+		await navigator.clipboard.writeText(createdInviteUrl);
+		copiedInvite = true;
+		setTimeout(() => {
+			copiedInvite = false;
+		}, 2000);
+	}
+
+	async function handleRevokeInvite(inviteId: string) {
+		if (!selectedId) return;
+		error = null;
+		try {
+			await revokeBoardInvitation(inviteId);
+			feedback = 'Einladung widerrufen.';
+			await openDetail(selectedId, true);
+		} catch (err) {
+			error = err instanceof Error ? err.message : 'Widerrufen fehlgeschlagen.';
 		}
 	}
 
@@ -215,7 +248,7 @@
 		try {
 			await updateBoardMemberRole(selectedId, role);
 			feedback = `Benutzerrolle auf "${ROLE_LABELS[role]}" geändert.`;
-			await Promise.all([loadMembers(), openDetail(selectedId)]);
+			await Promise.all([loadMembers(), openDetail(selectedId, true)]);
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'Rollenänderung fehlgeschlagen.';
 		}
@@ -427,14 +460,77 @@
 						{/if}
 					{:else}
 						<p class="text-[var(--color-ink-muted)]">Noch kein App-Account verknüpft.</p>
-						<button
-							type="button"
-							disabled={!detail.member.email || detail.member.status === 'left'}
-							onclick={() => handleInvite('member')}
-							class="min-h-[36px] px-3 bg-[var(--color-primary)] text-white font-semibold cursor-pointer disabled:opacity-50"
-						>
-							Einladungslink erstellen
-						</button>
+						{#if !detail.member.email}
+							<p class="text-[var(--color-warning)]">
+								Bitte zuerst unten eine E-Mail-Adresse speichern.
+							</p>
+						{:else if detail.member.status === 'left'}
+							<p class="text-[var(--color-ink-muted)]">
+								Ausgetretene Mitglieder können nicht eingeladen werden.
+							</p>
+						{:else}
+							<div class="flex flex-wrap items-center gap-2 pt-1">
+								<select
+									aria-label="Rolle für Einladung"
+									bind:value={inviteRole}
+									class="min-h-[36px] px-2 bg-white border border-[var(--color-border-strong)]"
+								>
+									<option value="member">Mitglied</option>
+									<option value="board">Vorstand</option>
+									{#if isAdmin}
+										<option value="admin">Admin</option>
+									{/if}
+								</select>
+								<button
+									type="button"
+									disabled={inviting}
+									onclick={handleInvite}
+									class="min-h-[36px] px-3 bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-white font-semibold cursor-pointer disabled:opacity-50"
+								>
+									{inviting ? 'Erstelle …' : 'Einladungslink erstellen'}
+								</button>
+							</div>
+						{/if}
+
+						{#if createdInviteUrl}
+							<div class="mt-2 p-2.5 bg-[var(--color-success-bg)] border border-[var(--color-success)]/30 text-[var(--color-success)] space-y-2">
+								<p class="font-semibold">Persönlicher Einladungslink (einmalig sichtbar):</p>
+								<input
+									type="text"
+									readonly
+									value={createdInviteUrl}
+									class="w-full px-2 py-1.5 bg-white text-[var(--color-ink)] border border-[var(--color-border-strong)] font-mono text-[11px]"
+								/>
+								<button
+									type="button"
+									onclick={handleCopyInvite}
+									class="min-h-[34px] px-3 bg-[var(--color-success)] text-white font-semibold cursor-pointer"
+								>
+									{copiedInvite ? 'Link kopiert!' : 'Einladungslink kopieren'}
+								</button>
+							</div>
+						{/if}
+
+						{#if detail.invitations.some((inv) => !inv.acceptedAt && !inv.revokedAt && inv.expiresAt > Date.now())}
+							<div class="pt-2 border-t border-[var(--color-border)] space-y-1.5">
+								<p class="font-semibold text-[var(--color-ink-muted)]">Offene Einladungen:</p>
+								{#each detail.invitations.filter((inv) => !inv.acceptedAt && !inv.revokedAt && inv.expiresAt > Date.now()) as inv (inv.id)}
+									<div class="flex items-center justify-between gap-2 bg-white px-2 py-1.5 border border-[var(--color-border)]">
+										<span>
+											{ROLE_LABELS[inv.role]} · gültig bis
+											{new Date(inv.expiresAt).toLocaleDateString('de-DE')}
+										</span>
+										<button
+											type="button"
+											onclick={() => handleRevokeInvite(inv.id)}
+											class="text-[var(--color-danger)] font-semibold hover:underline cursor-pointer bg-transparent border-0"
+										>
+											Widerrufen
+										</button>
+									</div>
+								{/each}
+							</div>
+						{/if}
 					{/if}
 				</div>
 
