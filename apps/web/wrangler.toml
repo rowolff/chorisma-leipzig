@@ -1,0 +1,9 @@
+name = "chorisma-web-staging"
+compatibility_date = "2026-01-01"
+compatibility_flags = ["nodejs_compat"]
+pages_build_output_dir = ".svelte-kit/cloudflare"
+
+# Service Binding: Same-Origin Proxy von /api/* direkt zum Hono-API-Worker
+[[services]]
+binding = "API"
+service = "chorisma-api-staging"

@@ -1,0 +1,84 @@
+name: Deploy Production (Cloudflare)
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Zur Bestätigung exakt "deploy-prod" eingeben'
+        required: true
+        type: string
+  push:
+    tags:
+      - 'v*.*.*'
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.event_name == 'push' || inputs.confirm == 'deploy-prod'
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Repository auschecken
+        uses: actions/checkout@v4
+
+      - name: pnpm einrichten
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.12.1
+
+      - name: Node.js einrichten (.nvmrc)
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'pnpm'
+
+      - name: Abhängigkeiten installieren
+        run: pnpm install --frozen-lockfile
+
+      - name: Qualitätssicherung (Typecheck & Tests)
+        run: pnpm typecheck && pnpm test
+
+      - name: Production D1 Database ID in wrangler.toml eintragen
+        env:
+          PROD_D1_DATABASE_ID: ${{ secrets.PROD_D1_DATABASE_ID }}
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const id = process.env.PROD_D1_DATABASE_ID;
+            if (!id) throw new Error("GitHub Secret PROD_D1_DATABASE_ID fehlt.");
+            const p = "apps/api/wrangler.toml";
+            const content = fs.readFileSync(p, "utf8").replace("<PROD_D1_ID_EINTRAGEN>", id);
+            fs.writeFileSync(p, content);
+          '
+
+      - name: D1-Migrationen auf Production anwenden
+        working-directory: apps/api
+        run: npx wrangler d1 migrations apply chorisma-db-prod --env production --remote
+
+      - name: API Worker (chorisma-api-prod) deployen
+        working-directory: apps/api
+        run: npx wrangler deploy --env production
+
+      - name: Optionales BETTER_AUTH_SECRET auf Production synchronisieren
+        if: ${{ secrets.PROD_BETTER_AUTH_SECRET != '' }}
+        working-directory: apps/api
+        env:
+          SECRET_VAL: ${{ secrets.PROD_BETTER_AUTH_SECRET }}
+        run: printf '%s' "$SECRET_VAL" | npx wrangler secret put BETTER_AUTH_SECRET --env production
+
+      - name: Web-App bauen (SvelteKit 5)
+        run: pnpm --filter @chorisma/web build
+
+      - name: Produktions-Wrangler-Konfiguration für Pages aktivieren
+        working-directory: apps/web
+        run: cp wrangler.production.toml wrangler.toml
+
+      - name: Web-App auf Cloudflare Pages (chorisma-web-prod) deployen
+        working-directory: apps/web
+        run: npx wrangler pages deploy .svelte-kit/cloudflare --project-name=chorisma-web-prod --branch=main

@@ -24,14 +24,23 @@ export function resolveAuthSecret(env: Env): string {
 
 export function createAuth(env: Env, dbOverride?: ReturnType<typeof createDb>) {
     const db = dbOverride ?? createDb(env.DB);
-    const baseURL = env.BETTER_AUTH_URL || 'http://localhost:8787';
+    const baseURL = env.BETTER_AUTH_URL || env.APP_URL || 'http://localhost:8787';
+    const extraOrigins = (env.EXTRA_TRUSTED_ORIGINS ?? '')
+        .split(',')
+        .map((o) => o.trim())
+        .filter(Boolean);
 
     return betterAuth({
         appName: 'CHORisma Leipzig e.V.',
         baseURL,
         basePath: '/api/auth',
         secret: resolveAuthSecret(env),
-        trustedOrigins: [env.APP_URL, 'http://localhost:5173', 'http://127.0.0.1:5173'],
+        trustedOrigins: [
+            env.APP_URL,
+            ...extraOrigins,
+            'http://localhost:5173',
+            'http://127.0.0.1:5173',
+        ],
         database: drizzleAdapter(db, {
             provider: 'sqlite',
             schema: {

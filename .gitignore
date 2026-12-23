@@ -13,3 +13,12 @@ dist/
 *.sqlite
 *.db
 backups/
+
+# OpenTofu / Terraform State & lokale Variablen niemals committen
+infra/.terraform/
+infra/*.tfstate
+infra/*.tfstate.*
+infra/*.tfvars
+!infra/terraform.tfvars.example
+infra/crash.log
+infra/.terraform.lock.hcl

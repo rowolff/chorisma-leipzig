@@ -29,8 +29,13 @@ export function createApp(dbOverride?: AppDb) {
         dbOverride ?? createDb(c.env.DB);
 
     app.use('/api/*', async (c, next) => {
+        const extraOrigins = (c.env.EXTRA_TRUSTED_ORIGINS ?? '')
+            .split(',')
+            .map((o) => o.trim())
+            .filter(Boolean);
         const allowedOrigins = new Set([
             c.env.APP_URL,
+            ...extraOrigins,
             'http://localhost:5173',
             'http://127.0.0.1:5173',
         ]);

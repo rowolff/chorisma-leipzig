@@ -31,4 +31,9 @@ Voraussetzung: Node.js `v26.15.1` (siehe `.nvmrc`) und `pnpm`.
 
 ## Qualitätssicherung
 - `pnpm typecheck` – TypeScript- & Svelte-Prüfung über alle Workspaces
-- `pnpm test` – Vitest-Tests (Seed-Guard, Invite-Only Auth, RBAC, Directory-Datenschutz, QR-Check-in-Zeitfenster)
+- `pnpm test` – Vitest-Tests (Seed-Guard, Invite-Only Auth, RBAC, Directory-Datenschutz, QR-Check-in-Zeitfenster, Datenschutz & Fehlertelemetrie)
+- `pnpm build` – Produktions-Build (Cloudflare Pages / Workers)
+
+## Cloudflare Infrastruktur (IaC) & CI/CD
+- Deklaratives **OpenTofu / Terraform**-Setup für Cloudflare D1 (EU-Jurisdiktion), Cloudflare Pages und vorbereitete R2-Buckets liegt unter [`infra/`](./infra/README.md).
+- Automatisierte Workflows für CI, Staging-Deploy und Production-Deploy liegen unter `.github/workflows/`.

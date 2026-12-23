@@ -10,6 +10,7 @@ export interface Env {
     ALLOW_SEED: string;
     BETTER_AUTH_SECRET?: string;
     BETTER_AUTH_URL?: string;
+    EXTRA_TRUSTED_ORIGINS?: string;
 }
 
 export interface AuthContextUser {

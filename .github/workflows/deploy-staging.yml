@@ -1,0 +1,75 @@
+name: Deploy Staging (Cloudflare)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # Auto-Deploy auf Push erst aktiv, wenn Repository-Variable ENABLE_STAGING_AUTODEPLOY=true gesetzt ist
+    if: github.event_name == 'workflow_dispatch' || vars.ENABLE_STAGING_AUTODEPLOY == 'true'
+    runs-on: ubuntu-latest
+    environment: staging
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Repository auschecken
+        uses: actions/checkout@v4
+
+      - name: pnpm einrichten
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.12.1
+
+      - name: Node.js einrichten (.nvmrc)
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'pnpm'
+
+      - name: Abhängigkeiten installieren
+        run: pnpm install --frozen-lockfile
+
+      - name: Qualitätssicherung (Typecheck & Tests)
+        run: pnpm typecheck && pnpm test
+
+      - name: Staging D1 Database ID in wrangler.toml eintragen
+        env:
+          STAGING_D1_DATABASE_ID: ${{ secrets.STAGING_D1_DATABASE_ID }}
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const id = process.env.STAGING_D1_DATABASE_ID;
+            if (!id) throw new Error("GitHub Secret STAGING_D1_DATABASE_ID fehlt.");
+            const p = "apps/api/wrangler.toml";
+            const content = fs.readFileSync(p, "utf8").replace("<STAGING_D1_ID_EINTRAGEN>", id);
+            fs.writeFileSync(p, content);
+          '
+
+      - name: D1-Migrationen auf Staging anwenden
+        working-directory: apps/api
+        run: npx wrangler d1 migrations apply chorisma-db-staging --env staging --remote
+
+      - name: API Worker (chorisma-api-staging) deployen
+        working-directory: apps/api
+        run: npx wrangler deploy --env staging
+
+      - name: Optionales BETTER_AUTH_SECRET auf Staging synchronisieren
+        if: ${{ secrets.STAGING_BETTER_AUTH_SECRET != '' }}
+        working-directory: apps/api
+        env:
+          SECRET_VAL: ${{ secrets.STAGING_BETTER_AUTH_SECRET }}
+        run: printf '%s' "$SECRET_VAL" | npx wrangler secret put BETTER_AUTH_SECRET --env staging
+
+      - name: Web-App bauen (SvelteKit 5)
+        run: pnpm --filter @chorisma/web build
+
+      - name: Web-App auf Cloudflare Pages (chorisma-web-staging) deployen
+        working-directory: apps/web
+        run: npx wrangler pages deploy .svelte-kit/cloudflare --project-name=chorisma-web-staging --branch=main

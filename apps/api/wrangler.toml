@@ -28,7 +28,8 @@ name = "chorisma-api-staging"
 
 [env.staging.vars]
 APP_ENV = "staging"
-APP_URL = "https://staging-app.chorisma-leipzig.de"
+APP_URL = "https://chorisma-web-staging.pages.dev"
+EXTRA_TRUSTED_ORIGINS = "https://staging-app.chorisma-leipzig.de"
 EMAIL_MODE = "mock"                     # In Staging niemals echte Adressen anmailen
 EMAIL_FROM = "CHORisma Staging <noreply@chorisma-leipzig.de>"
 EMAIL_REPLY_TO = "chorisma2000@gmail.com"
