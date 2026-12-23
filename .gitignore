@@ -1,0 +1,15 @@
+node_modules/
+.svelte-kit/
+.wrangler/
+dist/
+.env
+.env.*
+.dev.vars
+
+# Niemals echte Vereinsdaten, Tabellen-Exporte oder lokale DB-Dumps committen
+*.csv
+*.xlsx
+*.xls
+*.sqlite
+*.db
+backups/

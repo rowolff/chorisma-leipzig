@@ -1,0 +1,80 @@
+import { z } from 'zod';
+
+// --- Rollen & Berechtigungen ---
+// Hinweis: `choir_director` kann später ergänzt werden (News + Anwesenheit ohne Finanzen)
+export const UserRoleSchema = z.enum(['member', 'board', 'admin']);
+export type UserRole = z.infer<typeof UserRoleSchema>;
+
+export const MemberStatusSchema = z.enum([
+    'trial',           // Schnupperphase (1.–4. Probe)
+    'trial_form_open', // Aufnahmeformular ausgehändigt
+    'trial_declined',  // Kein Beitritt
+    'active',          // Aktives Mitglied
+    'passive',         // Passiv (beitragspflichtig)
+    'paused',          // Inaktiv / Pausiert
+    'left',            // Ausgetreten (Archiv)
+]);
+
+export const VoiceGroupSchema = z.enum([
+    'Sopran 1', 'Sopran 2',
+    'Alt 1', 'Alt 2',
+    'Tenor 1', 'Tenor 2',
+    'Bass 1', 'Bass 2',
+    'Chorleitung',
+    'Passiv / Keine',
+]);
+
+export const TariffSchema = z.enum(['full', 'reduced', 'exempt']);
+export const PaymentIntervalSchema = z.enum([
+    'yearly', 'half_yearly', 'quarterly', 'monthly', 'none',
+]);
+
+// --- Datenschutz-Projektion: Chorliste für normale Mitglieder ---
+// Bewusst OHNE Adresse, Telefonnummer, E-Mail, Geburtstag oder Beitrag!
+export const DirectoryMemberSchema = z.object({
+    id: z.string().uuid(),
+    firstName: z.string(),
+    lastName: z.string(),
+    nameTag: z.string().nullable(),
+    voiceGroup: VoiceGroupSchema.nullable(),
+});
+export type DirectoryMember = z.infer<typeof DirectoryMemberSchema>;
+
+// --- Self-Service: Was Mitglieder selbst an ihrem Profil ändern dürfen ---
+export const UpdateMyProfileSchema = z.object({
+    address: z.string().max(250).optional(),
+    phone: z.string().max(50).optional(),
+    chocolateWish: z.string().max(150).optional(),
+    nameTag: z.string().max(80).optional(),
+    photoConsent: z.boolean().optional(),
+});
+
+// --- Proben, Abmeldung & QR-Check-in ---
+export const RsvpStatusSchema = z.enum(['none', 'attending', 'excused']);
+
+export const SubmitRsvpSchema = z.object({
+    status: z.enum(['attending', 'excused']),
+    note: z.string().max(300).optional(),
+});
+
+export const QrCheckinSchema = z.object({
+    token: z.string().min(16).max(128),
+});
+
+export const GenerateRehearsalsSchema = z.object({
+    fromDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    toDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    startTime: z.string().regex(/^\d{2}:\d{2}$/).default('19:00'),
+    endTime: z.string().regex(/^\d{2}:\d{2}$/).default('21:00'),
+    location: z.string().max(200).optional(),
+});
+
+// --- Vorbereitet für spätere Phase: Newsfeed ---
+export const CreateNewsPostSchema = z.object({
+    title: z.string().min(3).max(160),
+    bodyMarkdown: z.string().min(1),
+    category: z.enum(['general', 'rehearsal', 'concert', 'event']).default('general'),
+    sendEmail: z.boolean().default(true),
+    targetAudience: z.enum(['active', 'active_and_passive', 'all_with_trials']).default('active'),
+    attachmentIds: z.array(z.string().uuid()).max(5).default([]),
+});

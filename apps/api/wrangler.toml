@@ -1,0 +1,60 @@
+name = "chorisma-api"
+main = "src/index.ts"
+compatibility_date = "2026-01-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Standard = Lokale Entwicklung (wrangler dev)
+[vars]
+APP_ENV = "local"
+APP_URL = "http://localhost:5173"
+EMAIL_MODE = "mock"                     # Loggt E-Mails nur in die Konsole / Mailpit
+EMAIL_FROM = "CHORisma App (Lokal) <noreply@example.test>"
+EMAIL_REPLY_TO = "chorisma2000@gmail.com"
+ALLOW_SEED = "true"                     # Seed-Skript nur erlaubt, wenn APP_ENV != production
+
+[[d1_databases]]
+binding = "DB"
+database_name = "chorisma-db-local"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "drizzle"
+
+# --- STAGING (nur Fantasiedaten!) ---
+[env.staging]
+name = "chorisma-api-staging"
+
+[env.staging.vars]
+APP_ENV = "staging"
+APP_URL = "https://staging-app.chorisma-leipzig.de"
+EMAIL_MODE = "mock"                     # In Staging niemals echte Adressen anmailen
+EMAIL_FROM = "CHORisma Staging <noreply@chorisma-leipzig.de>"
+EMAIL_REPLY_TO = "chorisma2000@gmail.com"
+ALLOW_SEED = "true"
+
+[[env.staging.d1_databases]]
+binding = "DB"
+database_name = "chorisma-db-staging"
+database_id = "<STAGING_D1_ID_EINTRAGEN>"
+migrations_dir = "drizzle"
+
+# --- PRODUCTION (echte Vereinsdaten, Seed hart deaktiviert) ---
+[env.production]
+name = "chorisma-api-prod"
+
+[env.production.vars]
+APP_ENV = "production"
+APP_URL = "https://app.chorisma-leipzig.de"
+EMAIL_MODE = "live"                     # Versand über Brevo/Resend API (API-Key via `wrangler secret put`)
+EMAIL_FROM = "CHORisma Leipzig e.V. <news@chorisma-leipzig.de>"
+EMAIL_REPLY_TO = "chorisma2000@gmail.com"
+ALLOW_SEED = "false"
+
+[[env.production.d1_databases]]
+binding = "DB"
+database_name = "chorisma-db-prod"
+database_id = "<PROD_D1_ID_EINTRAGEN>"
+migrations_dir = "drizzle"
+
+# Spätere Phase (Newsfeed mit PDF-Anhängen):
+# [[env.production.r2_buckets]]
+# binding = "ATTACHMENTS"
+# bucket_name = "chorisma-attachments-prod"
