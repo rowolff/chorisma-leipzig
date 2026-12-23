@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import Database from 'better-sqlite3';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { getPaymentDueDateInfo } from '@chorisma/shared';
 import { createApp } from './app.js';
 import type { AppDb } from './db/index.js';
 import { schema } from './db/schema.js';
@@ -501,5 +502,49 @@ describe('Phase 1 Vorstands-Verwaltung, Proben-Tracking & Finanzen', () => {
             testEnv,
         );
         expect(reloginRes.status).not.toBe(200);
+    });
+});
+
+describe('Beitrags-Stichtage (getPaymentDueDateInfo)', () => {
+    it('berechnet jährlichen Stichtag (31.01.) korrekt inkl. Jahreswechsel', () => {
+        expect(
+            getPaymentDueDateInfo('yearly', new Date(2026, 0, 15)).nextDueDateDe,
+        ).toBe('31.01.2026');
+        expect(
+            getPaymentDueDateInfo('yearly', new Date(2026, 0, 31)).nextDueDateDe,
+        ).toBe('31.01.2026');
+        expect(
+            getPaymentDueDateInfo('yearly', new Date(2026, 1, 1)).nextDueDateDe,
+        ).toBe('31.01.2027');
+    });
+
+    it('berechnet halbjährliche Stichtage (31.01., 31.07.) korrekt', () => {
+        expect(
+            getPaymentDueDateInfo('half_yearly', new Date(2026, 0, 20)).nextDueDateDe,
+        ).toBe('31.01.2026');
+        expect(
+            getPaymentDueDateInfo('half_yearly', new Date(2026, 2, 10)).nextDueDateDe,
+        ).toBe('31.07.2026');
+        expect(
+            getPaymentDueDateInfo('half_yearly', new Date(2026, 7, 1)).nextDueDateDe,
+        ).toBe('31.01.2027');
+    });
+
+    it('berechnet quartalsweise Stichtage (31.01., 30.04., 31.07., 31.10.) korrekt', () => {
+        expect(
+            getPaymentDueDateInfo('quarterly', new Date(2026, 0, 10)).nextDueDateDe,
+        ).toBe('31.01.2026');
+        expect(
+            getPaymentDueDateInfo('quarterly', new Date(2026, 1, 1)).nextDueDateDe,
+        ).toBe('30.04.2026');
+        expect(
+            getPaymentDueDateInfo('quarterly', new Date(2026, 4, 1)).nextDueDateDe,
+        ).toBe('31.07.2026');
+        expect(
+            getPaymentDueDateInfo('quarterly', new Date(2026, 7, 1)).nextDueDateDe,
+        ).toBe('31.10.2026');
+        expect(
+            getPaymentDueDateInfo('quarterly', new Date(2026, 11, 23)).nextDueDateDe,
+        ).toBe('31.01.2027');
     });
 });

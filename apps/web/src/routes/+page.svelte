@@ -2,6 +2,7 @@
 	import {
 		formatCentsEur,
 		formatIsoDateDe,
+		getPaymentDueDateInfo,
 		type UpcomingRehearsal,
 	} from '@chorisma/shared';
 	import {
@@ -15,10 +16,32 @@
 	let rsvpBusy = $state(false);
 	let rsvpFeedback = $state<string | null>(null);
 	let excuseNote = $state('');
+	let showBankDetails = $state(false);
+	let copiedIban = $state(false);
+
+	const CLUB_BANK_DETAILS = {
+		bank: 'Commerzbank',
+		holder: 'CHORisma Leipzig e.V.',
+		iban: 'DE42 8604 0000 0251 1483 00',
+		bic: 'COBADEFFXXX',
+	} as const;
+
+	async function copyIban() {
+		await navigator.clipboard.writeText(CLUB_BANK_DETAILS.iban.replace(/\s+/g, ''));
+		copiedIban = true;
+		setTimeout(() => {
+			copiedIban = false;
+		}, 2000);
+	}
 
 	const nextRehearsal = $derived(rehearsals[0] ?? null);
 	const member = $derived(sessionStore.profile?.member ?? null);
 	const dues = $derived(sessionStore.profile?.dues ?? null);
+	const paymentDueInfo = $derived(
+		member && member.tariff !== 'exempt' && member.paymentInterval !== 'none'
+			? getPaymentDueDateInfo(member.paymentInterval)
+			: null,
+	);
 
 	$effect(() => {
 		if (!sessionStore.isAuthenticated) return;
@@ -227,6 +250,69 @@
 							Für dein Profil liegt aktuell kein offenes Beitragsjahr vor.
 						</p>
 					{/if}
+
+					{#if paymentDueInfo}
+						<div class="mt-3 p-3 bg-[var(--color-info-bg)] border border-[var(--color-info)]/20 text-xs space-y-0.5">
+							<div class="flex justify-between gap-2">
+								<span class="text-[var(--color-ink-muted)]">Zahlungsweise</span>
+								<strong class="text-[var(--color-ink)]">{paymentDueInfo.intervalLabel}</strong>
+							</div>
+							{#if paymentDueInfo.nextDueDateDe}
+								<div class="flex justify-between gap-2">
+									<span class="text-[var(--color-ink-muted)]">Nächster Stichtag</span>
+									<strong class="text-[var(--color-info)]">
+										bis {paymentDueInfo.nextDueDateDe}
+									</strong>
+								</div>
+							{/if}
+							{#if paymentDueInfo.scheduleSummary}
+								<p class="text-[11px] text-[var(--color-ink-muted)] pt-0.5">
+									Fälligkeit: {paymentDueInfo.scheduleSummary}
+								</p>
+							{/if}
+						</div>
+					{/if}
+
+					<div class="mt-4">
+						<button
+							type="button"
+							aria-expanded={showBankDetails}
+							onclick={() => (showBankDetails = !showBankDetails)}
+							class="min-h-[40px] px-3 text-xs font-semibold border border-[var(--color-border-strong)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] text-[var(--color-ink)] cursor-pointer"
+						>
+							{showBankDetails ? 'Kontoverbindung ausblenden' : 'Kontoverbindung anzeigen'}
+						</button>
+
+						{#if showBankDetails}
+							<div class="mt-3 p-3.5 bg-[var(--color-surface)] border border-[var(--color-border)] text-xs space-y-1.5">
+								<div class="flex justify-between gap-2">
+									<span class="text-[var(--color-ink-muted)]">Konto</span>
+									<strong class="text-right">{CLUB_BANK_DETAILS.bank}</strong>
+								</div>
+								<div class="flex justify-between gap-2">
+									<span class="text-[var(--color-ink-muted)]">Kontoinhaber</span>
+									<strong class="text-right">{CLUB_BANK_DETAILS.holder}</strong>
+								</div>
+								<div class="flex justify-between gap-2">
+									<span class="text-[var(--color-ink-muted)]">IBAN</span>
+									<strong class="text-right font-mono">{CLUB_BANK_DETAILS.iban}</strong>
+								</div>
+								<div class="flex justify-between gap-2">
+									<span class="text-[var(--color-ink-muted)]">BIC</span>
+									<strong class="text-right font-mono">{CLUB_BANK_DETAILS.bic}</strong>
+								</div>
+								<div class="pt-2 flex justify-end">
+									<button
+										type="button"
+										onclick={copyIban}
+										class="min-h-[34px] px-3 bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-white font-semibold cursor-pointer"
+									>
+										{copiedIban ? 'IBAN kopiert!' : 'IBAN kopieren'}
+									</button>
+								</div>
+							</div>
+						{/if}
+					</div>
 				</div>
 
 				<div class="mt-4 pt-3 border-t border-[var(--color-border)] flex justify-between items-center text-xs text-[var(--color-ink-muted)]">
