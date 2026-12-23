@@ -5,15 +5,15 @@ Entwicklung einer modernen, API-first Web-App (PWA) für den gemischten Chor **C
 Die Anwendung löst die bisherige Google-Sheets-Mitgliederverwaltung ab und wird schrittweise um Proben-Tracking, Newsfeed, Probenlager- und Konzertkartenverwaltung erweitert. Das Backend ist sauber entkoppelt, damit später native iOS- und Android-Apps dieselbe API nutzen können.
 
 ## 2. Tech-Stack & Architektur (verbindlich)
-- **Monorepo:** `pnpm` Workspaces (`apps/api`, `apps/web`, `packages/shared`)
-- **Backend (`apps/api`):** Hono (TypeScript) auf **Cloudflare Workers**, Datenbank **Cloudflare D1** (SQLite) mit **Drizzle ORM**, Validierung mit **Zod**
+- **Runtime & Monorepo:** Node.js `v26.15.1` (siehe `.nvmrc`, `engines.node >= 26.0.0`), `pnpm` Workspaces (`pnpm@10.12.1`, `apps/api`, `apps/web`, `packages/shared`)
+- **Backend (`apps/api`):** Hono (TypeScript) auf **Cloudflare Workers** (`wrangler ^4.177.0`), Datenbank **Cloudflare D1** (SQLite) mit **Drizzle ORM**, Validierung mit **Zod**, lokale Seed-/Test-DB via `better-sqlite3` & Vitest 4
 - **Authentifizierung:** **Better Auth** (mit Drizzle-Adapter), **strictly Invite-Only** (keine öffentliche Registrierung!). Unterstützt sowohl `HttpOnly`-Cookies (Web) als auch Bearer-Tokens (künftige Mobile-Apps).
-- **Frontend (`apps/web`):** **SvelteKit** (Svelte 5 Runes), TypeScript, Tailwind CSS, PWA-Manifest. Kommuniziert ausschließlich über die API (kein direkter DB-Zugriff aus dem Frontend).
-- **Shared (`packages/shared`):** Gemeinsame Zod-Schemas, TypeScript-Typen, Rollen- und Berechtigungsdefinitionen.
+- **Frontend (`apps/web`):** **SvelteKit** (Svelte 5 Runes), TypeScript, Tailwind CSS v4 (`@tailwindcss/vite`), PWA-Manifest, QR-Code-Darstellung (`qrcode`). Kommuniziert ausschließlich über die API (kein direkter DB-Zugriff aus dem Frontend).
+- **Shared (`packages/shared`):** Gemeinsame Zod-Schemas, TypeScript-Typen, Rollen-/Berechtigungsdefinitionen, deutsche UI-Labels, Formatierer (`de-DE`, `€`) sowie reine Fachlogik (z. B. Beitrags-Stichtagsberechnung).
 
 ## 3. Design & UI-Leitlinien
-- **Visuelle Orientierung:** Grob angelehnt an **https://www.chorisma-leipzig.de/** (moderne, gut lesbare Sans-Serif-Typografie, klare Hierarchie, freundliche Vereinsästhetik ohne Überladung).
-- **Erster Design-Schritt:** Extrahiere beim Initialisieren von `apps/web` Farbpalette, Schriftarten und Abstandslogik von `https://www.chorisma-leipzig.de/` in zentrale CSS Design Tokens (`apps/web/src/lib/styles/tokens.css` bzw. Tailwind-Theme).
+- **Visuelle Orientierung:** Angelehnt an **https://www.chorisma-leipzig.de/** (moderne, gut lesbare Sans-Serif-Typografie, klare Hierarchie, freundliche Vereinsästhetik ohne Überladung).
+- **Design Tokens & Logo:** Zentrale CSS Design Tokens in `apps/web/src/lib/styles/tokens.css` (weiße Grundfläche `#ffffff`, Nebenfläche `#f7f8f8`, Vereinsblau `#336799` / `#3398cc`, charakteristische 6-Farben-Leiste `#ffcc00`, `#ff9900`, `#ff6600`, `#9966ff`, `#336799`, `#3398cc`, Schriftarten `Raleway` & `Source Sans 3`, Containerbreite `1000px`). Im Header wird das transparente `CHORisma`-Cutout-Logo (`apps/web/static/logo.png`) mit dynamischer Bereichs-Hintergrundfarbe analog zur Website eingebunden.
 - **Mobile-First:** Mitglieder nutzen die App primär am Smartphone (Abmeldung vor der Probe, QR-Code-Scan am Donnerstagabend, News lesen). Große Touch-Targets, schnelle Ladezeiten, klare Status-Badges.
 - **Sprache der UI:** Durchgehend Deutsch (`de-DE`, Datumsformat `TT.MM.JJJJ`, Währung `€`).
 
@@ -34,26 +34,33 @@ Die Anwendung löst die bisherige Google-Sheets-Mitgliederverwaltung ab und wird
 
 ## 5. Phasenplan
 
-### Phase 1 (MVP – jetzt umsetzen)
+### Phase 1 (MVP – umgesetzt)
 1. **Invite-Only Auth & Rollen (`member`, `board`, `admin`):**
-   - Einladungslinks mit ablaufendem Einmal-Token (`invitations`), fest gebunden an `member_id` und Rolle.
-   - Login, Passwort-Reset, Account-Sperre bei Austritt.
+   - Einladungslinks mit ablaufendem Einmal-Token (`invitations`, SHA-256-gehasht), fest gebunden an `member_id` und Rolle; Web-Flow unter `/invite`.
+   - Login (`/login` inkl. sicherem Deep-Link-Redirect), Passwort-Reset (`/forgot-password`, `/reset-password`), sofortige Account-Sperre (`banned = true`) inkl. Session-Widerruf bei Austritt (`status = 'left'`), sowie Admin-Rollenverwaltung.
 2. **Startseite (`/`) als Home-Shell:**
    - Zeigt nächste Donnerstagsprobe mit 1-Klick-Abmeldung/Zusage, persönlichen Beitragsstatus und einen vorbereiteten Platzhalter-Block für den späteren Newsfeed.
+   - **Beitrags-Zusatzinfos auf `/`:**
+     - Dynamische Anzeige der Zahlungsweise und des nächsten Überweisungs-Stichtags (`getPaymentDueDateInfo` in `packages/shared/src/dues.ts`):
+       - **jährlich:** bis `31.01.` des jeweiligen Jahres
+       - **halbjährlich:** bis `31.01.`, `31.07.` des jeweiligen Jahres
+       - **quartalsweise:** bis `31.01.`, `30.04.`, `31.07.`, `31.10.` des jeweiligen Jahres
+     - Aufklappbare Vereins-Kontoverbindung inkl. 1-Klick-„IBAN kopieren“:
+       - Konto: Commerzbank, Kontoinhaber: CHORisma Leipzig e.V., IBAN: `DE42 8604 0000 0251 1483 00`, BIC: `COBADEFFXXX`.
 3. **Self-Service & Chorliste:**
    - `/me`: Eigene Stammdaten ansehen und freigegebene Felder (Adresse, Handy, Schokoladenwunsch, Namensschild, Fotoerlaubnis) bearbeiten.
-   - `/directory`: Gefilterte Chorliste (nur Vorname, Nachname, Stimmgruppe).
+   - `/directory`: Gefilterte Chorliste (nur Vorname, Nachname, Namensschild, Stimmgruppe).
 4. **Proben-Tracking & QR-Check-in (Donnerstagsproben):**
-   - Serien-Generator für Donnerstage (`scheduled` / `cancelled` / `completed`).
+   - Serien-Generator für Donnerstage (`scheduled` / `cancelled` / `completed`) unter `/board/rehearsals`.
    - Abmeldung durch Mitglieder inkl. optionaler Notiz (`rsvp_status`).
-   - **Ein fester QR-Code pro Probe** (zeitlich begrenzt über `checkin_opens_at` bis `checkin_closes_at`). QR-URL: `/checkin?token=<qr_token>` – funktioniert direkt mit der normalen Smartphone-Kamera (inkl. Login-Redirect falls Session abgelaufen).
+   - **Ein fester QR-Code pro Probe** (zeitlich begrenzt über `checkin_opens_at` bis `checkin_closes_at`). QR-URL: `/checkin?token=<qr_token>` – funktioniert direkt mit der normalen Smartphone-Kamera (inkl. Login-Redirect falls Session abgelaufen). Im Vorstandsbereich (`/board/rehearsals/[id]`) als scannbarer QR-Code inkl. Link-Kopie und Schnellaktion zum Öffnen des Check-in-Fensters.
    - Vorstands-Ansicht je Probe: **Anwesend**, **Entschuldigt**, **Unentschuldigt gefehlt** + **Schnupperer** sowie manueller 1-Klick-Check-in als Fallback.
-   - **Fehlzeiten-Radar (`/board/absences`):** Auswertung längerer Fehlzeiten in Folge inkl. letzter Anwesenheit und Vorstands-Notiz (`last_outreach_at`, `last_outreach_note`) zum gezielten Anschreiben (Wechsel auf `passive` oder `left`).
+   - **Fehlzeiten-Radar (`/board/absences`):** Auswertung längerer Fehlzeiten in Folge inkl. letzter Anwesenheit, Vorstands-Notiz (`last_outreach_at`, `last_outreach_note`) und Schnellaktionen zum Wechsel auf `passive` oder `left`.
 5. **Vorstands-Verwaltung (Sheet-Ablösung):**
-   - **Schnupperer (`trial` / `trial_form_open` / `trial_declined`):** Automatische Zählung der 1.–4. Probe über `rehearsal_attendance`, 1-Klick-Vollaufnahme (`promote`: vergibt nächste `M-XXX`-ID, setzt `active`, legt Beitragsjahr an, erstellt optional Invite).
-   - **Stammdaten, Status-Historie & Archiv:** Pausieren, Passiv-Wechsel, Austritt (inkl. Rückgabe Tuch/Mappe).
-   - **Beiträge & Jahreswechsel:** Jahres-Sätze (`dues_settings`, z. B. 2027: 200 € / 130 €), Ratenzahlungen (`dues_payments`), Saldo & Jahreswechsel-Assistent.
-   - **Geburtstagsliste:** Chronologische Übersicht mit Schokoladenwunsch und Checkboxen (besorgt / überreicht).
+   - **Schnupperer (`/board/trials`, `trial` / `trial_form_open` / `trial_declined`):** Automatische Zählung der 1.–4. Probe über `rehearsal_attendance`, 1-Klick-Vollaufnahme (`promote`: vergibt nächste `M-XXX`-ID, setzt `active`, legt Beitragsjahr an, erstellt optional Invite).
+   - **Stammdaten, Status-Historie & Archiv (`/board/members`):** Pausieren, Passiv-Wechsel, Austritt (inkl. Rückgabe Tuch/Mappe & Account-Sperre), Einladungslinks und Admin-Rollenwechsel.
+   - **Beiträge & Jahreswechsel (`/board/dues`):** Jahres-Sätze (`dues_settings`, z. B. 2027: 200 € / 130 € / 60 €), Ratenzahlungen (`dues_payments`), Saldo & idempotenter Jahreswechsel-Assistent.
+   - **Geburtstagsliste (`/board/birthdays`):** Chronologische Übersicht mit Schokoladenwunsch und Checkboxen (besorgt / überreicht).
 
 ### Phase 2 – Newsfeed (Startseite `/` nach Login)
 - Vorstand & Chorleitung erstellen News-Beiträge (Konzertprogramme, Probeninfos, Events) in Markdown inkl. **PDF-Anhängen** (gespeichert in Cloudflare R2, Auslieferung nur für eingeloggte Nutzer).
