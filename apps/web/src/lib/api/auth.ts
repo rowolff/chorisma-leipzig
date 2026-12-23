@@ -1,5 +1,14 @@
-import type { MyProfileResponse, UpdateMyProfile } from '@chorisma/shared';
+import type { MyProfileResponse, UpdateMyProfile, UserRole } from '@chorisma/shared';
 import { apiFetch } from './client';
+
+export interface VerifiedInvitation {
+	valid: boolean;
+	email: string;
+	role: UserRole;
+	firstName: string;
+	lastName: string;
+	expiresAt: number;
+}
 
 export async function signInWithEmail(
 	email: string,
@@ -15,6 +24,43 @@ export async function signOut(): Promise<void> {
 	await apiFetch('/api/auth/sign-out', {
 		method: 'POST',
 		body: JSON.stringify({}),
+	});
+}
+
+export async function requestPasswordReset(
+	email: string,
+	redirectTo: string,
+): Promise<void> {
+	await apiFetch('/api/auth/request-password-reset', {
+		method: 'POST',
+		body: JSON.stringify({ email: email.trim(), redirectTo }),
+	});
+}
+
+export async function resetPassword(
+	token: string,
+	newPassword: string,
+): Promise<void> {
+	await apiFetch('/api/auth/reset-password', {
+		method: 'POST',
+		body: JSON.stringify({ token, newPassword }),
+	});
+}
+
+export async function verifyInvitation(
+	token: string,
+): Promise<VerifiedInvitation> {
+	const query = new URLSearchParams({ token });
+	return apiFetch<VerifiedInvitation>(`/api/invitations/verify?${query}`);
+}
+
+export async function acceptInvitation(
+	token: string,
+	password: string,
+): Promise<{ ok: boolean; email: string }> {
+	return apiFetch<{ ok: boolean; email: string }>('/api/invitations/accept', {
+		method: 'POST',
+		body: JSON.stringify({ token, password }),
 	});
 }
 

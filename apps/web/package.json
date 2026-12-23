@@ -10,13 +10,15 @@
     "typecheck": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json"
   },
   "dependencies": {
-    "@chorisma/shared": "workspace:*"
+    "@chorisma/shared": "workspace:*",
+    "qrcode": "^1.5.4"
   },
   "devDependencies": {
     "@sveltejs/adapter-cloudflare": "^7.0.1",
     "@sveltejs/kit": "^2.21.0",
     "@sveltejs/vite-plugin-svelte": "^5.0.3",
     "@tailwindcss/vite": "^4.1.7",
+    "@types/qrcode": "^1.5.6",
     "svelte": "^5.31.0",
     "svelte-check": "^4.2.1",
     "tailwindcss": "^4.1.7",

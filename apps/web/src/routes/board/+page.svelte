@@ -24,17 +24,56 @@
 				loading = false;
 			});
 	});
+
+	const modules = [
+		{
+			href: '/board/rehearsals',
+			title: 'Proben & QR-Check-in',
+			desc: 'Donnerstagsproben generieren, QR-Codes anzeigen, Anwesenheiten und manuellen Check-in verwalten.',
+			accent: 'var(--chorisma-steel)',
+		},
+		{
+			href: '/board/absences',
+			title: 'Fehlzeiten-Radar',
+			desc: 'Längere Fehlzeiten in Folge erkennen, Vorstands-Notizen erfassen und Status-Wechsel anstoßen.',
+			accent: 'var(--chorisma-orange)',
+		},
+		{
+			href: '/board/trials',
+			title: 'Schnupperer',
+			desc: 'Automatische Zählung der 1.–4. Probe und 1-Klick-Vollaufnahme mit M-XXX-Nummer, Beitrag und Invite.',
+			accent: 'var(--chorisma-yellow)',
+		},
+		{
+			href: '/board/members',
+			title: 'Mitglieder & Archiv',
+			desc: 'Stammdaten, Status-Historie, Pausieren, Austritt (Tuch/Mappe & Account-Sperre) und Einladungen.',
+			accent: 'var(--chorisma-amber)',
+		},
+		{
+			href: '/board/dues',
+			title: 'Beiträge & Jahreswechsel',
+			desc: 'Jahressätze pflegen, Ratenzahlungen verbuchen, Salden prüfen und neues Beitragsjahr anlegen.',
+			accent: 'var(--chorisma-sky)',
+		},
+		{
+			href: '/board/birthdays',
+			title: 'Geburtstagsliste',
+			desc: 'Chronologische Übersicht mit Schokoladenwunsch und Checkboxen für besorgt & überreicht.',
+			accent: 'var(--chorisma-purple)',
+		},
+	];
 </script>
 
 <svelte:head>
 	<title>Vorstand – CHORisma Leipzig</title>
 </svelte:head>
 
-<div class="space-y-5">
+<div class="space-y-6">
 	<div class="border-l-4 border-[var(--chorisma-purple)] pl-4">
 		<h1 class="text-2xl font-bold">Vorstandsbereich</h1>
 		<p class="text-sm text-[var(--color-ink-muted)] mt-1">
-			Überblick über Mitglieder, Schnupperer und geplante Donnerstagsproben.
+			Zentrale Vereinsverwaltung für CHORisma Leipzig e.V.
 		</p>
 	</div>
 
@@ -73,4 +112,19 @@
 			</div>
 		</div>
 	{/if}
+
+	<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+		{#each modules as mod}
+			<a
+				href={mod.href}
+				class="block border border-[var(--color-border)] bg-[var(--color-canvas)] hover:bg-[var(--color-surface)] p-5 no-underline transition-colors"
+				style="border-top: 3px solid {mod.accent}"
+			>
+				<h2 class="text-lg font-bold text-[var(--color-ink)]">{mod.title}</h2>
+				<p class="text-sm text-[var(--color-ink-muted)] mt-1.5 leading-relaxed">
+					{mod.desc}
+				</p>
+			</a>
+		{/each}
+	</div>
 </div>

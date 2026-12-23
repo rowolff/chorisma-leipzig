@@ -4,6 +4,13 @@ import { createDb, type AppDb } from './db/index.js';
 import type { AppBindings } from './env.js';
 import { createAuth } from './lib/auth.js';
 import { createAuthMiddleware } from './middleware/auth.js';
+import { createBoardAbsenceRoutes } from './routes/board-absences.js';
+import { createBoardBirthdayRoutes } from './routes/board-birthdays.js';
+import { createBoardDuesRoutes } from './routes/board-dues.js';
+import { createBoardInvitationRoutes } from './routes/board-invitations.js';
+import { createBoardMemberRoutes } from './routes/board-members.js';
+import { createBoardRehearsalRoutes } from './routes/board-rehearsals.js';
+import { createBoardTrialRoutes } from './routes/board-trials.js';
 import { createBoardRoutes } from './routes/board.js';
 import { createDirectoryRoutes } from './routes/directory.js';
 import { createInvitationRoutes } from './routes/invitations.js';
@@ -86,6 +93,34 @@ export function createApp(dbOverride?: AppDb) {
     app.use('/api/board', requireAuth, requirePermission('members:read_all'));
     app.use('/api/board/*', requireAuth, requirePermission('members:read_all'));
     app.route('/api/board', createBoardRoutes(getDb));
+
+    app.use('/api/board/invitations', requirePermission('invitations:manage'));
+    app.use('/api/board/invitations/*', requirePermission('invitations:manage'));
+    app.route('/api/board/invitations', createBoardInvitationRoutes(getDb));
+
+    app.use('/api/board/trials', requirePermission('members:manage'));
+    app.use('/api/board/trials/*', requirePermission('members:manage'));
+    app.route('/api/board/trials', createBoardTrialRoutes(getDb));
+
+    app.use('/api/board/members', requirePermission('members:manage'));
+    app.use('/api/board/members/*', requirePermission('members:manage'));
+    app.route('/api/board/members', createBoardMemberRoutes(getDb));
+
+    app.use('/api/board/rehearsals', requirePermission('rehearsal:manage'));
+    app.use('/api/board/rehearsals/*', requirePermission('rehearsal:manage'));
+    app.route('/api/board/rehearsals', createBoardRehearsalRoutes(getDb));
+
+    app.use('/api/board/absences', requirePermission('rehearsal:manage'));
+    app.use('/api/board/absences/*', requirePermission('rehearsal:manage'));
+    app.route('/api/board/absences', createBoardAbsenceRoutes(getDb));
+
+    app.use('/api/board/dues', requirePermission('dues:manage'));
+    app.use('/api/board/dues/*', requirePermission('dues:manage'));
+    app.route('/api/board/dues', createBoardDuesRoutes(getDb));
+
+    app.use('/api/board/birthdays', requirePermission('birthdays:manage'));
+    app.use('/api/board/birthdays/*', requirePermission('birthdays:manage'));
+    app.route('/api/board/birthdays', createBoardBirthdayRoutes(getDb));
 
     return app;
 }

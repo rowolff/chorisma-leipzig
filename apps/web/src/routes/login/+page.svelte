@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { signInWithEmail } from '$lib/api/auth';
 	import { sessionStore } from '$lib/state/session.svelte';
 
@@ -9,6 +10,13 @@
 	let errorMessage = $state<string | null>(null);
 
 	const isDev = import.meta.env.DEV;
+	const redirectTarget = $derived.by(() => {
+		const raw = page.url.searchParams.get('redirect');
+		if (raw && raw.startsWith('/') && !raw.startsWith('//')) {
+			return raw;
+		}
+		return '/';
+	});
 
 	async function handleSubmit(event: SubmitEvent) {
 		event.preventDefault();
@@ -17,7 +25,7 @@
 		try {
 			await signInWithEmail(email, password);
 			await sessionStore.refresh();
-			goto('/');
+			goto(redirectTarget);
 		} catch (err) {
 			errorMessage =
 				err instanceof Error
@@ -98,7 +106,11 @@
 			</button>
 		</form>
 
-		<p class="text-xs text-[var(--color-ink-subtle)] mt-5 leading-relaxed">
+		<div class="mt-4 flex items-center justify-between text-xs">
+			<a href="/forgot-password" class="font-medium">Passwort vergessen?</a>
+		</div>
+
+		<p class="text-xs text-[var(--color-ink-subtle)] mt-4 leading-relaxed">
 			Noch keinen Zugang? Eine öffentliche Registrierung ist nicht möglich – bitte
 			wende dich an den Vorstand für deinen persönlichen Einladungslink.
 		</p>

@@ -8,7 +8,7 @@
 
 	let { children } = $props();
 
-	const PUBLIC_ROUTES = ['/login'];
+	const PUBLIC_ROUTES = ['/login', '/invite', '/forgot-password', '/reset-password'];
 	const currentPath = $derived(page.url.pathname);
 	const isPublicRoute = $derived(
 		PUBLIC_ROUTES.some((route) => currentPath.startsWith(route)),
@@ -20,14 +20,19 @@
 		if (currentPath.startsWith('/directory')) return 'var(--chorisma-amber)';
 		if (currentPath.startsWith('/me')) return 'var(--chorisma-sky)';
 		if (currentPath.startsWith('/board')) return 'var(--chorisma-purple)';
-		if (currentPath.startsWith('/login')) return '#000000';
+		if (isPublicRoute) return '#000000';
 		return 'var(--chorisma-steel)';
 	});
 
 	onMount(async () => {
 		const profile = await sessionStore.refresh();
 		if (!profile && !isPublicRoute) {
-			goto('/login');
+			const target = `${page.url.pathname}${page.url.search}`;
+			const redirectParam =
+				target && target !== '/'
+					? `?redirect=${encodeURIComponent(target)}`
+					: '';
+			goto(`/login${redirectParam}`);
 		}
 	});
 
