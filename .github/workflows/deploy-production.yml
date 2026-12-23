@@ -66,11 +66,15 @@ jobs:
         run: npx wrangler deploy --env production
 
       - name: Optionales BETTER_AUTH_SECRET auf Production synchronisieren
-        if: ${{ secrets.PROD_BETTER_AUTH_SECRET != '' }}
         working-directory: apps/api
         env:
           SECRET_VAL: ${{ secrets.PROD_BETTER_AUTH_SECRET }}
-        run: printf '%s' "$SECRET_VAL" | npx wrangler secret put BETTER_AUTH_SECRET --env production
+        run: |
+          if [ -n "$SECRET_VAL" ]; then
+            printf '%s' "$SECRET_VAL" | npx wrangler secret put BETTER_AUTH_SECRET --env production
+          else
+            echo "Kein GitHub Secret PROD_BETTER_AUTH_SECRET gesetzt – überspringe."
+          fi
 
       - name: Web-App bauen (SvelteKit 5)
         run: pnpm --filter @chorisma/web build
