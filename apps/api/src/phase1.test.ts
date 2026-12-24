@@ -470,8 +470,6 @@ describe('Phase 1 Vorstands-Verwaltung, Proben-Tracking & Finanzen', () => {
                     toStatus: 'left',
                     effectiveDate: '2026-12-31',
                     reason: 'Umzug',
-                    scarfReturnedAt: '2026-12-20',
-                    folderReturnedAt: '2026-12-20',
                 }),
             },
             testEnv,

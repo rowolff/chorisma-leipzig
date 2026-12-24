@@ -11,6 +11,18 @@
 	let loading = $state(true);
 	let error = $state<string | null>(null);
 	let busyId = $state<string | null>(null);
+	let hideHandedOver = $state(true);
+
+	const handedOverCount = $derived(
+		data ? data.entries.filter((e) => e.handedOver).length : 0,
+	);
+	const visibleEntries = $derived(
+		data
+			? hideHandedOver
+				? data.entries.filter((e) => !e.handedOver)
+				: data.entries
+			: [],
+	);
 
 	async function loadBirthdays() {
 		loading = true;
@@ -77,15 +89,27 @@
 				Chronologische Übersicht mit Schokoladenwunsch und Status (besorgt / überreicht).
 			</p>
 		</div>
-		<select
-			aria-label="Jahr"
-			bind:value={year}
-			class="min-h-[42px] px-3 bg-[var(--color-surface)] border border-[var(--color-border-strong)] text-sm font-semibold"
-		>
-			<option value={new Date().getFullYear() - 1}>{new Date().getFullYear() - 1}</option>
-			<option value={new Date().getFullYear()}>{new Date().getFullYear()}</option>
-			<option value={new Date().getFullYear() + 1}>{new Date().getFullYear() + 1}</option>
-		</select>
+		<div class="flex flex-wrap items-center gap-3">
+			<label class="min-h-[42px] px-3 inline-flex items-center gap-2 bg-[var(--color-surface)] border border-[var(--color-border-strong)] text-xs font-semibold cursor-pointer select-none">
+				<input
+					type="checkbox"
+					bind:checked={hideHandedOver}
+					class="w-4 h-4 accent-[var(--color-primary)]"
+				/>
+				<span>
+					Überreichte ausblenden{#if handedOverCount > 0} ({handedOverCount}){/if}
+				</span>
+			</label>
+			<select
+				aria-label="Jahr"
+				bind:value={year}
+				class="min-h-[42px] px-3 bg-[var(--color-surface)] border border-[var(--color-border-strong)] text-sm font-semibold"
+			>
+				<option value={new Date().getFullYear() - 1}>{new Date().getFullYear() - 1}</option>
+				<option value={new Date().getFullYear()}>{new Date().getFullYear()}</option>
+				<option value={new Date().getFullYear() + 1}>{new Date().getFullYear() + 1}</option>
+			</select>
+		</div>
 	</div>
 
 	{#if error}
@@ -98,9 +122,20 @@
 		<p class="text-sm text-[var(--color-ink-muted)]">Lade Geburtstagsliste …</p>
 	{:else if !data || data.entries.length === 0}
 		<p class="text-sm text-[var(--color-ink-muted)]">Keine Geburtstage eingetragen.</p>
+	{:else if visibleEntries.length === 0}
+		<div class="p-5 border border-[var(--color-border)] bg-[var(--color-success-bg)] text-[var(--color-success)] text-sm flex flex-wrap items-center justify-between gap-3">
+			<span>Alle {handedOverCount} Geburtstage für {year} wurden bereits überreicht!</span>
+			<button
+				type="button"
+				onclick={() => (hideHandedOver = false)}
+				class="min-h-[36px] px-3 bg-white text-[var(--color-ink)] border border-[var(--color-border-strong)] text-xs font-semibold cursor-pointer"
+			>
+				Alle anzeigen
+			</button>
+		</div>
 	{:else}
 		<div class="border border-[var(--color-border)] divide-y divide-[var(--color-border)] bg-[var(--color-canvas)]">
-			{#each data.entries as entry (entry.memberId)}
+			{#each visibleEntries as entry (entry.memberId)}
 				<div class="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
 					<div>
 						<div class="flex flex-wrap items-center gap-2">

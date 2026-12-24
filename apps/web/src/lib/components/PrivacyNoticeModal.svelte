@@ -39,7 +39,7 @@
 					</li>
 					<li>
 						<strong class="text-[var(--color-ink)]">Datensparsamkeit:</strong>
-						In der Chorliste sehen Mitglieder nur Vorname, Nachname, Namensschild und Stimmgruppe.
+						In der Mitgliederliste sehen Mitglieder nur Vorname, Nachname, Namensschild und Stimmgruppe.
 					</li>
 					<li>
 						<strong class="text-[var(--color-ink)]">Anonymisierte Fehlerprotokolle:</strong>

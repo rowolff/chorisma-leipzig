@@ -121,8 +121,6 @@ export function createBoardMemberRoutes(
             tariff: parsed.data.tariff,
             paymentInterval: parsed.data.paymentInterval,
             joinedAt,
-            scarfIssued: parsed.data.scarfIssued,
-            folderIssued: parsed.data.folderIssued,
             notes: normalizeNullable(parsed.data.notes),
             createdAt: now,
             updatedAt: now,
@@ -267,12 +265,6 @@ export function createBoardMemberRoutes(
             updates.paymentInterval = d.paymentInterval;
         if (d.joinedAt !== undefined) updates.joinedAt = normalizeNullable(d.joinedAt);
         if (d.leftAt !== undefined) updates.leftAt = normalizeNullable(d.leftAt);
-        if (d.scarfIssued !== undefined) updates.scarfIssued = d.scarfIssued;
-        if (d.scarfReturnedAt !== undefined)
-            updates.scarfReturnedAt = normalizeNullable(d.scarfReturnedAt);
-        if (d.folderIssued !== undefined) updates.folderIssued = d.folderIssued;
-        if (d.folderReturnedAt !== undefined)
-            updates.folderReturnedAt = normalizeNullable(d.folderReturnedAt);
         if (d.notes !== undefined) updates.notes = normalizeNullable(d.notes);
 
         await db.update(members).set(updates).where(eq(members.id, id));
@@ -281,7 +273,7 @@ export function createBoardMemberRoutes(
 
     /**
      * POST /api/board/members/:id/status
-     * Statuswechsel inkl. Status-Historie, Rückgabe Tuch/Mappe und Account-Sperre bei Austritt!
+     * Statuswechsel inkl. Status-Historie und Account-Sperre bei Austritt!
      */
     router.post('/:id/status', async (c) => {
         const db = getDb(c);
@@ -320,18 +312,6 @@ export function createBoardMemberRoutes(
 
         if (toStatus === 'left') {
             updates.leftAt = effectiveDate;
-            if (parsed.data.scarfReturnedAt !== undefined) {
-                updates.scarfReturnedAt = normalizeNullable(
-                    parsed.data.scarfReturnedAt,
-                );
-                if (updates.scarfReturnedAt) updates.scarfIssued = false;
-            }
-            if (parsed.data.folderReturnedAt !== undefined) {
-                updates.folderReturnedAt = normalizeNullable(
-                    parsed.data.folderReturnedAt,
-                );
-                if (updates.folderReturnedAt) updates.folderIssued = false;
-            }
         } else if (existing.status === 'left') {
             updates.leftAt = null;
         }

@@ -179,7 +179,7 @@
 							? 'bg-[var(--chorisma-amber)] text-[var(--color-ink)]'
 							: 'text-[var(--color-ink)] hover:bg-[var(--color-surface)]'}"
 					>
-						Chorliste
+						Mitglieder
 					</a>
 					<a
 						href="/me"
@@ -284,7 +284,7 @@
 						? 'text-[var(--color-primary)] border-t-2 border-[var(--chorisma-amber)] font-semibold'
 						: 'text-[var(--color-ink-muted)]'}"
 				>
-					Chorliste
+					Mitglieder
 				</a>
 				<a
 					href="/me"

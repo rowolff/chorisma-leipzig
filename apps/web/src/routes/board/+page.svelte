@@ -47,7 +47,7 @@
 		{
 			href: '/board/members',
 			title: 'Mitglieder & Archiv',
-			desc: 'Stammdaten, Status-Historie, Pausieren, Austritt (Tuch/Mappe & Account-Sperre) und Einladungen.',
+			desc: 'Stammdaten, Status-Historie, Pausieren, Austritt (inkl. Account-Sperre) und Einladungen.',
 			accent: 'var(--chorisma-amber)',
 		},
 		{

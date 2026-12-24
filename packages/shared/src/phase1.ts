@@ -67,8 +67,6 @@ export const CreateMemberSchema = z.object({
     tariff: TariffSchema.default('full'),
     paymentInterval: PaymentIntervalSchema.default('yearly'),
     joinedAt: OptionalIsoDateSchema,
-    scarfIssued: z.boolean().default(false),
-    folderIssued: z.boolean().default(false),
     notes: z.string().max(1000).optional(),
 });
 export type CreateMember = z.infer<typeof CreateMemberSchema>;
@@ -88,10 +86,6 @@ export const UpdateMemberBoardSchema = z.object({
     paymentInterval: PaymentIntervalSchema.optional(),
     joinedAt: OptionalIsoDateSchema,
     leftAt: OptionalIsoDateSchema,
-    scarfIssued: z.boolean().optional(),
-    scarfReturnedAt: OptionalIsoDateSchema,
-    folderIssued: z.boolean().optional(),
-    folderReturnedAt: OptionalIsoDateSchema,
     notes: z.string().max(1000).nullable().optional(),
 });
 export type UpdateMemberBoard = z.infer<typeof UpdateMemberBoardSchema>;
@@ -100,8 +94,6 @@ export const ChangeMemberStatusSchema = z.object({
     toStatus: MemberStatusSchema,
     effectiveDate: IsoDateSchema.optional(),
     reason: z.string().max(300).optional(),
-    scarfReturnedAt: OptionalIsoDateSchema,
-    folderReturnedAt: OptionalIsoDateSchema,
 });
 export type ChangeMemberStatus = z.infer<typeof ChangeMemberStatusSchema>;
 

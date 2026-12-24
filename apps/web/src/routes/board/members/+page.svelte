@@ -46,8 +46,6 @@
 	// Formular: Statuswechsel
 	let nextStatus = $state<MemberStatus>('active');
 	let statusReason = $state('');
-	let scarfReturnedAt = $state('');
-	let folderReturnedAt = $state('');
 
 	// Formular: Stammdaten bearbeiten
 	let editVoiceGroup = $state<VoiceGroup | ''>('');
@@ -57,8 +55,6 @@
 	let editPhone = $state('');
 	let editAddress = $state('');
 	let editBirthday = $state('');
-	let editScarfIssued = $state(false);
-	let editFolderIssued = $state(false);
 	let editNotes = $state('');
 
 	// Formular: Neues Mitglied anlegen
@@ -105,8 +101,6 @@
 			detail = data;
 			nextStatus = data.member.status;
 			statusReason = '';
-			scarfReturnedAt = data.member.scarfReturnedAt ?? '';
-			folderReturnedAt = data.member.folderReturnedAt ?? '';
 
 			editVoiceGroup = data.member.voiceGroup ?? '';
 			editTariff = data.member.tariff;
@@ -115,8 +109,6 @@
 			editPhone = data.member.phone ?? '';
 			editAddress = data.member.address ?? '';
 			editBirthday = data.member.birthday ?? '';
-			editScarfIssued = data.member.scarfIssued;
-			editFolderIssued = data.member.folderIssued;
 			editNotes = data.member.notes ?? '';
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'Detail konnte nicht geladen werden.';
@@ -138,8 +130,6 @@
 				tariff: newTariff,
 				paymentInterval: 'yearly',
 				photoConsent: false,
-				scarfIssued: false,
-				folderIssued: false,
 			});
 			newFirstName = '';
 			newLastName = '';
@@ -166,8 +156,6 @@
 				phone: editPhone,
 				address: editAddress,
 				birthday: editBirthday,
-				scarfIssued: editScarfIssued,
-				folderIssued: editFolderIssued,
 				notes: editNotes,
 			});
 			feedback = 'Stammdaten gespeichert.';
@@ -186,8 +174,6 @@
 			await changeBoardMemberStatus(selectedId, {
 				toStatus: nextStatus,
 				reason: statusReason || undefined,
-				scarfReturnedAt: nextStatus === 'left' ? scarfReturnedAt : undefined,
-				folderReturnedAt: nextStatus === 'left' ? folderReturnedAt : undefined,
 			});
 			feedback =
 				nextStatus === 'left'
@@ -264,7 +250,7 @@
 		<div>
 			<h1 class="text-2xl font-bold">Mitglieder, Status-Historie & Archiv</h1>
 			<p class="text-sm text-[var(--color-ink-muted)] mt-1">
-				Vollständige Mitgliederverwaltung inkl. Pausieren, Austritt (Tuch/Mappe) und Einladungen.
+				Vollständige Mitgliederverwaltung inkl. Pausieren, Austritt und Einladungen.
 			</p>
 		</div>
 		<button
@@ -537,7 +523,7 @@
 				<!-- Stammdaten -->
 				<form onsubmit={handleSaveMasterData} class="space-y-3 text-xs">
 					<h3 class="font-bold uppercase tracking-wider text-[var(--color-ink-muted)]">
-						Stammdaten & Ausstattung
+						Stammdaten
 					</h3>
 					<div class="grid grid-cols-2 gap-2">
 						<div>
@@ -604,16 +590,6 @@
 							class="w-full min-h-[38px] px-2.5 bg-[var(--color-surface)] border border-[var(--color-border-strong)]"
 						/>
 					</div>
-					<div class="flex gap-4">
-						<label class="flex items-center gap-1.5 cursor-pointer">
-							<input type="checkbox" bind:checked={editScarfIssued} />
-							<span>Chortuch ausgegeben</span>
-						</label>
-						<label class="flex items-center gap-1.5 cursor-pointer">
-							<input type="checkbox" bind:checked={editFolderIssued} />
-							<span>Notenmappe ausgegeben</span>
-						</label>
-					</div>
 					<button
 						type="submit"
 						class="w-full min-h-[40px] bg-[var(--color-primary)] text-white font-semibold cursor-pointer"
@@ -645,28 +621,6 @@
 						placeholder="Grund / Notiz (optional)"
 						class="w-full min-h-[38px] px-2.5 bg-[var(--color-surface)] border border-[var(--color-border-strong)]"
 					/>
-					{#if nextStatus === 'left'}
-						<div class="grid grid-cols-2 gap-2">
-							<div>
-								<label for="ret-scarf" class="block mb-0.5">Tuch zurück am</label>
-								<input
-									id="ret-scarf"
-									type="date"
-									bind:value={scarfReturnedAt}
-									class="w-full min-h-[36px] px-2 bg-[var(--color-surface)] border border-[var(--color-border-strong)]"
-								/>
-							</div>
-							<div>
-								<label for="ret-folder" class="block mb-0.5">Mappe zurück am</label>
-								<input
-									id="ret-folder"
-									type="date"
-									bind:value={folderReturnedAt}
-									class="w-full min-h-[36px] px-2 bg-[var(--color-surface)] border border-[var(--color-border-strong)]"
-								/>
-							</div>
-						</div>
-					{/if}
 					<button
 						type="submit"
 						class="w-full min-h-[40px] font-semibold cursor-pointer {nextStatus === 'left'

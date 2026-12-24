@@ -147,10 +147,6 @@ export interface BoardMemberItem {
 	paymentInterval: PaymentInterval;
 	joinedAt: string | null;
 	leftAt: string | null;
-	scarfIssued: boolean;
-	scarfReturnedAt: string | null;
-	folderIssued: boolean;
-	folderReturnedAt: string | null;
 	lastOutreachAt: number | null;
 	lastOutreachNote: string | null;
 	notes: string | null;

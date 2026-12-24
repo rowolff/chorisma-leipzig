@@ -32,12 +32,12 @@
 </script>
 
 <svelte:head>
-	<title>Chorliste – CHORisma Leipzig</title>
+	<title>Mitglieder – CHORisma Leipzig</title>
 </svelte:head>
 
 <div class="space-y-5">
 	<div class="border-l-4 border-[var(--chorisma-amber)] pl-4">
-		<h1 class="text-2xl font-bold">Chorliste</h1>
+		<h1 class="text-2xl font-bold">Mitglieder</h1>
 		<p class="text-sm text-[var(--color-ink-muted)] mt-1">
 			Datenschutzkonforme Übersicht (nur Name, Namensschild und Stimmgruppe).
 		</p>
@@ -63,7 +63,7 @@
 	</div>
 
 	{#if loading}
-		<p class="text-sm text-[var(--color-ink-muted)]">Lade Chorliste …</p>
+		<p class="text-sm text-[var(--color-ink-muted)]">Lade Mitglieder …</p>
 	{:else if members.length === 0}
 		<p class="text-sm text-[var(--color-ink-muted)]">Keine passenden Mitglieder gefunden.</p>
 	{:else}

@@ -43,7 +43,7 @@
 				<li>
 					<strong class="text-[var(--color-ink)]">Vereinsmitgliedschaft &amp; Probenbetrieb (Art. 6 Abs. 1 lit. b DSGVO):</strong>
 					Verwaltung von Stammdaten (Name, Namensschild, Stimmgruppe, Adresse, Telefon, E-Mail,
-					Geburtsdatum, Eintritts-/Austrittsdaten, Chortuch/Notenmappe), Proben-Zu- und
+					Geburtsdatum, Eintritts-/Austrittsdaten), Proben-Zu- und
 					Abmeldungen, QR-Check-in sowie Beitragserhebung.
 				</li>
 				<li>
@@ -68,7 +68,7 @@
 			<h2 class="text-lg font-bold">3. Sichtbarkeit innerhalb des Vereins (Datenminimierung)</h2>
 			<ul class="list-disc pl-5 space-y-1.5 text-[var(--color-ink-muted)]">
 				<li>
-					<strong class="text-[var(--color-ink)]">Chorliste für Mitglieder:</strong>
+					<strong class="text-[var(--color-ink)]">Mitgliederliste:</strong>
 					Normale Mitglieder sehen ausschließlich Vorname, Nachname, Namensschild und
 					Stimmgruppe – niemals Adresse, Telefonnummer, E-Mail-Adresse, Geburtsdatum oder
 					Beitragsdaten anderer Mitglieder.

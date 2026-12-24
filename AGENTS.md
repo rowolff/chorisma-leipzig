@@ -52,9 +52,9 @@ Die Anwendung löst die bisherige Google-Sheets-Mitgliederverwaltung ab und wird
        - **quartalsweise:** bis `31.01.`, `30.04.`, `31.07.`, `31.10.` des jeweiligen Jahres
      - Aufklappbare Vereins-Kontoverbindung inkl. 1-Klick-„IBAN kopieren“:
        - Konto: Commerzbank, Kontoinhaber: CHORisma Leipzig e.V., IBAN: `DE42 8604 0000 0251 1483 00`, BIC: `COBADEFFXXX`.
-3. **Self-Service & Chorliste:**
+3. **Self-Service & Mitgliederliste:**
    - `/me`: Eigene Stammdaten ansehen und freigegebene Felder (Adresse, Handy, Schokoladenwunsch, Namensschild, Fotoerlaubnis) bearbeiten.
-   - `/directory`: Gefilterte Chorliste (nur Vorname, Nachname, Namensschild, Stimmgruppe).
+   - `/directory`: Gefilterte Mitglieder-Übersicht (UI-Titel „Mitglieder“, nur Vorname, Nachname, Namensschild, Stimmgruppe).
 4. **Proben-Tracking & QR-Check-in (Donnerstagsproben):**
    - Serien-Generator für Donnerstage (`scheduled` / `cancelled` / `completed`) unter `/board/rehearsals`.
    - Abmeldung durch Mitglieder inkl. optionaler Notiz (`rsvp_status`).
@@ -63,9 +63,9 @@ Die Anwendung löst die bisherige Google-Sheets-Mitgliederverwaltung ab und wird
    - **Fehlzeiten-Radar (`/board/absences`):** Auswertung längerer Fehlzeiten in Folge inkl. letzter Anwesenheit, Vorstands-Notiz (`last_outreach_at`, `last_outreach_note`) und Schnellaktionen zum Wechsel auf `passive` oder `left`.
 5. **Vorstands-Verwaltung (Sheet-Ablösung):**
    - **Schnupperer (`/board/trials`, `trial` / `trial_form_open` / `trial_declined`):** Automatische Zählung der 1.–4. Probe über `rehearsal_attendance`, 1-Klick-Vollaufnahme (`promote`: vergibt nächste `M-XXX`-ID, setzt `active`, legt Beitragsjahr an, erstellt optional Invite).
-   - **Stammdaten, Status-Historie & Archiv (`/board/members`):** Pausieren, Passiv-Wechsel, Austritt (inkl. Rückgabe Tuch/Mappe & Account-Sperre), Einladungslinks und Admin-Rollenwechsel.
+   - **Stammdaten, Status-Historie & Archiv (`/board/members`):** Pausieren, Passiv-Wechsel, Austritt (inkl. Account-Sperre), Einladungslinks und Admin-Rollenwechsel.
    - **Beiträge & Jahreswechsel (`/board/dues`):** Jahres-Sätze (`dues_settings`, z. B. 2027: 200 € / 130 € / 60 €), Ratenzahlungen (`dues_payments`), Saldo & idempotenter Jahreswechsel-Assistent.
-   - **Geburtstagsliste (`/board/birthdays`):** Chronologische Übersicht mit Schokoladenwunsch und Checkboxen (besorgt / überreicht).
+   - **Geburtstagsliste (`/board/birthdays`):** Chronologische Übersicht mit Schokoladenwunsch, Checkboxen (besorgt / überreicht) und Filter-Toggle zum Ausblenden bereits überreichter Einträge.
 
 ### Phase 2 – Newsfeed (Startseite `/` nach Login)
 - Vorstand & Chorleitung erstellen News-Beiträge (Konzertprogramme, Probeninfos, Events) in Markdown inkl. **PDF-Anhängen** (gespeichert in Cloudflare R2, Auslieferung nur für eingeloggte Nutzer).
