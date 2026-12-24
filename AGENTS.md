@@ -67,11 +67,18 @@ Die Anwendung löst die bisherige Google-Sheets-Mitgliederverwaltung ab und wird
    - **Beiträge & Jahreswechsel (`/board/dues`):** Jahres-Sätze (`dues_settings`, z. B. 2027: 200 € / 130 € / 60 €), Ratenzahlungen (`dues_payments`), Saldo & idempotenter Jahreswechsel-Assistent.
    - **Geburtstagsliste (`/board/birthdays`):** Chronologische Übersicht mit Schokoladenwunsch, Checkboxen (besorgt / überreicht) und Filter-Toggle zum Ausblenden bereits überreichter Einträge.
 
-### Phase 2 – Newsfeed (Startseite `/` nach Login)
+### Phase 2 – Newsfeed (Startseite `/` nach Login) & Production-Readiness
 - Vorstand & Chorleitung erstellen News-Beiträge (Konzertprogramme, Probeninfos, Events) in Markdown inkl. **PDF-Anhängen** (gespeichert in Cloudflare R2, EU-Jurisdiktion, Auslieferung nur für eingeloggte Nutzer).
 - Newsfeed ersetzt den Platzhalter auf `/` als primäre Startseite nach dem Login.
 - Beim Veröffentlichen optionaler **automatischer E-Mail-Versand** an gewählte Zielgruppe (einzelne Mails statt BCC, `From: news@chorisma-leipzig.de`, **`Reply-To: chorisma2000@gmail.com`**) inkl. Link zum Beitrag / PDF-Anhang.
 - **Vorgemerkter E-Mail-Provider für `EMAIL_MODE = "live"` (Passwort-Reset, Invites & Newsfeed):** **Brevo** (EU-Anbieter, 300 Mails/Tag kostenlos, direkte HTTP-REST-API aus Cloudflare Workers via `EMAIL_API_KEY` Secret). Versand größerer Newsfeed-Batches asynchron.
+- **Vorgemerkte DDD-Schritte für Phase 2:**
+  - Einführung einer schlanken Domain-Service-Schicht (`apps/api/src/services/`, z. B. für Newsfeed-Publish, Brevo-Batch-Versand und bestehende Multi-Step-Flows), damit Fachlogik sauber von Hono-HTTP-Handlern getrennt bleibt.
+  - Asynchroner Versand größerer Newsfeed-Batches über entkoppelte Versandlogik (`ctx.waitUntil` / Outbox-Tabelle oder Cloudflare Queues).
+- **Vorgemerkte Security-P1-Schritte vor dem ersten Production-Deploy (nach Phase 2):**
+  - Append-only **Security Audit Log (`audit_logs`)** für Rollenwechsel, Einladungen, Beitragsbuchungen/-stornos und Stammdatenänderungen inkl. Admin-Ansicht.
+  - **Passwort-Ändern** für eingeloggte Nutzer unter `/me` sowie optional **2FA (TOTP)** für `board` & `admin`.
+  - **Governance & Supply Chain:** GitHub Branch Protection auf `main`, Environment Protection (`production` mit Required Reviewer), getrennte Cloudflare-API-Tokens für Staging vs. Production, GitHub Dependabot + Secret Scanning + `pnpm audit` in CI sowie 2FA im Cloudflare- & GitHub-Account.
 
 ### Phase 3 – Probenlager-Verwaltung
 - Eigene Tabellen (`camps`, `camp_registrations`, `camp_rides`, `camp_ride_passengers`, `camp_rooms`) verknüpft mit `members.id`.

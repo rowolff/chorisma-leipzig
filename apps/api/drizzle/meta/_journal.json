@@ -15,6 +15,13 @@
       "when": 1798017298360,
       "tag": "0001_sad_garia",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798100891885,
+      "tag": "0002_brown_stephen_strange",
+      "breakpoints": true
     }
   ]
 }

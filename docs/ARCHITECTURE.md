@@ -162,21 +162,17 @@ flowchart LR
 
 ### Identifizierte Sicherheitslücken (SOC 2 Gap-Analyse & Prioritäten)
 
-#### P0 – Schnelle, sehr wirkungsvolle Härtung (geringer Aufwand, hoher Effekt)
-1. **HTTP Security Headers fehlen auf Pages & API (CC6.6):**
-   - Aktuell liefern `chorisma-web-staging.pages.dev` und `/api/*` noch kein `Strict-Transport-Security` (HSTS), `Content-Security-Policy` (CSP), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` und `Permissions-Policy`.
-   - *Risiko:* Clickjacking, MIME-Sniffing sowie mögliches Leaken von `?token=...` im `Referer`-Header (z. B. bei externen Links).
-   - *Maßnahme:* `apps/web/static/_headers` für Cloudflare Pages + `secureHeaders()` Middleware in `apps/api/src/app.ts`.
-2. **Rate-Limiting auf öffentlichen Endpunkten fehlt (CC6.1 / A1.2):**
-   - `/api/auth/sign-in/email`, `/api/auth/request-password-reset`, `/api/invitations/verify|accept` und insbesondere das unauthentifizierte `POST /api/telemetry/error` sind derzeit ohne serverseitiges Rate-Limit.
-   - *Risiko:* Passwort-Brute-Force / Credential Stuffing sowie Fluten von `app_error_logs` in D1.
-   - *Maßnahme:* Cloudflare Rate Limiting Rules (oder Worker Rate Limiter Binding) + tägliche Obergrenze/Deduplizierung in `app_error_logs`.
-3. **Atomare D1-Transaktionen (`db.batch`) für mehrstufige Schreibvorgänge (PI1.4):**
-   - `invitations/accept`, `trials/:id/promote` und `members/:id/status` führen mehrere `INSERT`/`UPDATE`/`DELETE`-Schritte nacheinander aus.
-   - *Risiko:* Bei einem Teilfehler könnten inkonsistente Zustände entstehen (z. B. `user` angelegt ohne `account`, oder `status = 'left'` ohne gelöschte Sessions).
-   - *Maßnahme:* Kritische Multi-Step-Writes über `db.batch([...])` atomar ausführen.
+#### P0 – Schnelle, sehr wirkungsvolle Härtung (**umgesetzt**)
+1. **HTTP Security Headers auf Pages & API (CC6.6) – ✅ umgesetzt:**
+   - `apps/web/src/hooks.server.ts` (für SvelteKit SSR) + `apps/web/_headers` (für statische Assets) + `hono/secure-headers` in `apps/api/src/app.ts` setzen durchgehend `Strict-Transport-Security`, `Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` und `Permissions-Policy`.
+2. **D1-Rate-Limiting auf öffentlichen Endpunkten (CC6.1 / A1.2) – ✅ umgesetzt:**
+   - DSGVO-konformes Rate-Limiting (`rate_limit_buckets`, ausschließlich SHA-256-gehashte IP-Keys, keine Klartext-IPs) auf `/api/auth/sign-in/*`, `/api/auth/request-password-reset`, `/api/invitations/*` und `/api/telemetry/*` sowie globale Stunden-Obergrenze für `app_error_logs`.
+3. **Atomare D1-Transaktionen (`runAtomicBatch` / `db.batch`) (PI1.4) – ✅ umgesetzt:**
+   - `invitations/accept`, `trials/:id/promote` und `members/:id/status` laufen atomar über `apps/api/src/db/atomic.ts` (natives D1 `db.batch(...)`, in Vitest synchron transaktional).
+4. **Umgebungsgebundene CORS/Auth-Origins – ✅ umgesetzt:**
+   - `apps/api/src/lib/origins.ts` erlaubt `http://localhost:5173` / `127.0.0.1:5173` ausschließlich bei `APP_ENV === "local"` (niemals in Staging oder Production).
 
-#### P1 – Vor Production Go-Live mit echten Mitgliederdaten umsetzen
+#### P1 – Vor Production Go-Live (nach Phase 2) umsetzen
 4. **Security Audit Log (`audit_logs`) für privilegierte Aktionen (CC7.2 / CC6.2):**
    - Aktuell gibt es nur `member_status_history`, aber kein zentrales Audit-Log für Rollenänderungen (`admin`), Einladungs-Erstellung/-Widerruf, Beitragsbuchungen/-stornos, Stammdatenänderungen oder gehäufte Login-Fehlschläge.
    - *Maßnahme:* Append-only Tabelle `audit_logs` (`actorUserId`, `action`, `targetType`, `targetId`, `createdAt`, ohne sensible Feldwerte) + Admin-Ansicht.

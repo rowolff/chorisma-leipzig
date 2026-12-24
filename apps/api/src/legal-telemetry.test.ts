@@ -7,7 +7,8 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { CURRENT_PRIVACY_POLICY_VERSION } from '@chorisma/shared';
 import { createApp } from './app.js';
 import type { AppDb } from './db/index.js';
-import { appErrorLogs, schema } from './db/schema.js';
+import { appErrorLogs, rateLimitBuckets, schema } from './db/schema.js';
+import { getAllowedOrigins } from './lib/origins.js';
 import {
     DEV_INVITE_TOKEN,
     DEV_SEED_PASSWORD,
@@ -265,5 +266,72 @@ describe('Datenschutz-Kenntnisnahme & Anonymisierte Fehlertelemetrie', () => {
             testEnv,
         );
         expect(clearRes.status).toBe(200);
+    });
+
+    it('setzt HTTP Security Headers auf API-Antworten und sperrt localhost-Origins außerhalb local', async () => {
+        const res = await app.request('/api/health', {}, testEnv);
+        expect(res.status).toBe(200);
+        expect(res.headers.get('x-frame-options')).toBe('DENY');
+        expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+        expect(res.headers.get('referrer-policy')).toBe('no-referrer');
+        expect(res.headers.get('strict-transport-security')).toContain('max-age=');
+
+        const prodOrigins = getAllowedOrigins({
+            ...testEnv,
+            APP_ENV: 'production',
+            APP_URL: 'https://app.chorisma-leipzig.de',
+        });
+        expect(prodOrigins).toEqual(['https://app.chorisma-leipzig.de']);
+        expect(prodOrigins).not.toContain('http://localhost:5173');
+
+        const localOrigins = getAllowedOrigins(testEnv);
+        expect(localOrigins).toContain('http://localhost:5173');
+    });
+
+    it('begrenzt öffentliche Auth-Anfragen per D1-Rate-Limit (429) ohne Klartext-IPs zu speichern', async () => {
+        const testIp = '203.0.113.42';
+        for (let i = 0; i < 5; i++) {
+            const res = await app.request(
+                '/api/auth/request-password-reset',
+                {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'CF-Connecting-IP': testIp,
+                    },
+                    body: JSON.stringify({
+                        email: 'unknown@example.test',
+                        redirectTo: 'http://localhost:5173/reset-password',
+                    }),
+                },
+                testEnv,
+            );
+            expect(res.status).not.toBe(429);
+        }
+
+        const blocked = await app.request(
+            '/api/auth/request-password-reset',
+            {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'CF-Connecting-IP': testIp,
+                },
+                body: JSON.stringify({
+                    email: 'unknown@example.test',
+                    redirectTo: 'http://localhost:5173/reset-password',
+                }),
+            },
+            testEnv,
+        );
+        expect(blocked.status).toBe(429);
+        expect(blocked.headers.get('retry-after')).toBeTruthy();
+
+        const buckets = db.select().from(rateLimitBuckets).all();
+        expect(buckets.length).toBeGreaterThan(0);
+        for (const bucket of buckets) {
+            expect(bucket.key).not.toContain(testIp);
+            expect(bucket.key).toMatch(/^[0-9a-f]{64}$/);
+        }
     });
 });

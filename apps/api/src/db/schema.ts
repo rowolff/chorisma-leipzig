@@ -406,6 +406,24 @@ export const appErrorLogs = sqliteTable(
     (table) => [index('app_error_logs_created_at_idx').on(table.createdAt)],
 );
 
+// ============================================================================
+// 8. DSGVO-konformes Rate-Limiting (ausschließlich gehashte Keys, keine Klartext-IPs)
+// ============================================================================
+
+export const rateLimitBuckets = sqliteTable(
+    'rate_limit_buckets',
+    {
+        key: text('key').primaryKey(), // SHA-256(bucket:ip:secret)
+        count: integer('count').notNull().default(1),
+        windowResetAt: integer('window_reset_at', {
+            mode: 'timestamp_ms',
+        }).notNull(),
+    },
+    (table) => [
+        index('rate_limit_buckets_reset_idx').on(table.windowResetAt),
+    ],
+);
+
 export const schema = {
     members,
     user,
@@ -421,6 +439,7 @@ export const schema = {
     duesPayments,
     birthdayGifts,
     appErrorLogs,
+    rateLimitBuckets,
 };
 
 export type Schema = typeof schema;

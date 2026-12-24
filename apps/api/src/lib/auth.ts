@@ -6,6 +6,7 @@ import { createDb } from '../db/index.js';
 import * as dbSchema from '../db/schema.js';
 import type { Env } from '../env.js';
 import { sendEmail } from './email.js';
+import { getAllowedOrigins } from './origins.js';
 
 const LOCAL_DEV_FALLBACK_SECRET =
     'local-dev-only-secret-change-in-staging-and-prod-32chars';
@@ -25,22 +26,13 @@ export function resolveAuthSecret(env: Env): string {
 export function createAuth(env: Env, dbOverride?: ReturnType<typeof createDb>) {
     const db = dbOverride ?? createDb(env.DB);
     const baseURL = env.BETTER_AUTH_URL || env.APP_URL || 'http://localhost:8787';
-    const extraOrigins = (env.EXTRA_TRUSTED_ORIGINS ?? '')
-        .split(',')
-        .map((o) => o.trim())
-        .filter(Boolean);
 
     return betterAuth({
         appName: 'CHORisma Leipzig e.V.',
         baseURL,
         basePath: '/api/auth',
         secret: resolveAuthSecret(env),
-        trustedOrigins: [
-            env.APP_URL,
-            ...extraOrigins,
-            'http://localhost:5173',
-            'http://127.0.0.1:5173',
-        ],
+        trustedOrigins: getAllowedOrigins(env),
         database: drizzleAdapter(db, {
             provider: 'sqlite',
             schema: {

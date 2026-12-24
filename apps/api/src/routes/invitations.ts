@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { hashPassword } from 'better-auth/crypto';
 import { AcceptInvitationSchema } from '@chorisma/shared';
 import type { AppDb } from '../db/index.js';
+import { runAtomicBatch } from '../db/atomic.js';
 import { account, invitations, members, user } from '../db/schema.js';
 import type { AppBindings } from '../env.js';
 import { sha256Hex } from '../lib/crypto.js';
@@ -137,34 +138,34 @@ export function createInvitationRoutes(
         const userId = crypto.randomUUID();
         const passwordHash = await hashPassword(parsed.data.password);
 
-        await db.insert(user).values({
-            id: userId,
-            name: `${member.firstName} ${member.lastName}`.trim(),
-            email: invite.email.toLowerCase(),
-            emailVerified: true,
-            role: invite.role,
-            memberId: member.id,
-            banned: false,
-            privacyAcceptedAt: parsed.data.privacyPolicyVersion ? now : null,
-            privacyPolicyVersion: parsed.data.privacyPolicyVersion ?? null,
-            createdAt: now,
-            updatedAt: now,
-        });
-
-        await db.insert(account).values({
-            id: crypto.randomUUID(),
-            accountId: userId,
-            providerId: 'credential',
-            userId,
-            password: passwordHash,
-            createdAt: now,
-            updatedAt: now,
-        });
-
-        await db
-            .update(invitations)
-            .set({ acceptedAt: now })
-            .where(eq(invitations.id, invite.id));
+        await runAtomicBatch(db, [
+            db.insert(user).values({
+                id: userId,
+                name: `${member.firstName} ${member.lastName}`.trim(),
+                email: invite.email.toLowerCase(),
+                emailVerified: true,
+                role: invite.role,
+                memberId: member.id,
+                banned: false,
+                privacyAcceptedAt: parsed.data.privacyPolicyVersion ? now : null,
+                privacyPolicyVersion: parsed.data.privacyPolicyVersion ?? null,
+                createdAt: now,
+                updatedAt: now,
+            }),
+            db.insert(account).values({
+                id: crypto.randomUUID(),
+                accountId: userId,
+                providerId: 'credential',
+                userId,
+                password: passwordHash,
+                createdAt: now,
+                updatedAt: now,
+            }),
+            db
+                .update(invitations)
+                .set({ acceptedAt: now })
+                .where(eq(invitations.id, invite.id)),
+        ]);
 
         return c.json({ ok: true, email: invite.email.toLowerCase() }, 201);
     });

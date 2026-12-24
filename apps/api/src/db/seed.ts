@@ -15,6 +15,7 @@ import {
     invitations,
     members,
     memberStatusHistory,
+    rateLimitBuckets,
     rehearsalAttendance,
     rehearsals,
     schema,
@@ -712,6 +713,7 @@ export async function seedDatabase(
     now = new Date(),
 ): Promise<SeedResult> {
     // 1. Bestehende Testdaten in FK-sicherer Reihenfolge leeren
+    db.delete(rateLimitBuckets).run();
     db.delete(appErrorLogs).run();
     db.delete(birthdayGifts).run();
     db.delete(duesPayments).run();

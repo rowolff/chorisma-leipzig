@@ -6,7 +6,9 @@ import {
     PromoteTrialSchema,
     UpdateTrialSchema,
 } from '@chorisma/shared';
+import type { BatchItem } from 'drizzle-orm/batch';
 import type { AppDb } from '../db/index.js';
+import { runAtomicBatch } from '../db/atomic.js';
 import {
     duesAssessments,
     members,
@@ -266,34 +268,7 @@ export function createBoardTrialRoutes(
         const targetYear = parsed.data.year ?? Number.parseInt(joinedAt.slice(0, 4), 10);
         const memberNumber = trial.memberNumber ?? (await getNextMemberNumber(db));
 
-        await db
-            .update(members)
-            .set({
-                memberNumber,
-                status: 'active',
-                joinedAt,
-                voiceGroup:
-                    parsed.data.voiceGroup !== undefined
-                        ? parsed.data.voiceGroup
-                        : trial.voiceGroup,
-                tariff: parsed.data.tariff,
-                paymentInterval: parsed.data.paymentInterval,
-                updatedAt: now,
-            })
-            .where(eq(members.id, id));
-
-        await db.insert(memberStatusHistory).values({
-            id: crypto.randomUUID(),
-            memberId: id,
-            fromStatus: trial.status,
-            toStatus: 'active',
-            effectiveDate: joinedAt,
-            reason: `Vollaufnahme (${memberNumber})`,
-            changedByUserId: currentUser.id,
-            createdAt: now,
-        });
-
-        // Beitragsjahr anlegen (falls noch nicht vorhanden)
+        // Beitragssatz für das Zieljahr sicherstellen & bestehende Sollstellung prüfen
         const settings = await ensureDuesSettingsForYear(db, targetYear);
         const amountDueCents = computeAmountDueCents(
             'active',
@@ -312,18 +287,50 @@ export function createBoardTrialRoutes(
             )
             .limit(1);
 
-        if (!existingAssessment) {
-            await db.insert(duesAssessments).values({
+        const statements: [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]] = [
+            db
+                .update(members)
+                .set({
+                    memberNumber,
+                    status: 'active',
+                    joinedAt,
+                    voiceGroup:
+                        parsed.data.voiceGroup !== undefined
+                            ? parsed.data.voiceGroup
+                            : trial.voiceGroup,
+                    tariff: parsed.data.tariff,
+                    paymentInterval: parsed.data.paymentInterval,
+                    updatedAt: now,
+                })
+                .where(eq(members.id, id)),
+            db.insert(memberStatusHistory).values({
                 id: crypto.randomUUID(),
                 memberId: id,
-                year: targetYear,
-                tariff: parsed.data.tariff,
-                amountDueCents,
-                notes: `Aufnahme ${joinedAt}`,
+                fromStatus: trial.status,
+                toStatus: 'active',
+                effectiveDate: joinedAt,
+                reason: `Vollaufnahme (${memberNumber})`,
+                changedByUserId: currentUser.id,
                 createdAt: now,
-                updatedAt: now,
-            });
+            }),
+        ];
+
+        if (!existingAssessment) {
+            statements.push(
+                db.insert(duesAssessments).values({
+                    id: crypto.randomUUID(),
+                    memberId: id,
+                    year: targetYear,
+                    tariff: parsed.data.tariff,
+                    amountDueCents,
+                    notes: `Aufnahme ${joinedAt}`,
+                    createdAt: now,
+                    updatedAt: now,
+                }),
+            );
         }
+
+        await runAtomicBatch(db, statements);
 
         let invitation: { id: string; inviteUrl: string; expiresAt: number } | null =
             null;

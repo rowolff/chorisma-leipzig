@@ -7,7 +7,9 @@ import {
     UpdateMemberBoardSchema,
     UpdateMemberRoleSchema,
 } from '@chorisma/shared';
+import type { BatchItem } from 'drizzle-orm/batch';
 import type { AppDb } from '../db/index.js';
+import { runAtomicBatch } from '../db/atomic.js';
 import {
     duesAssessments,
     invitations,
@@ -321,50 +323,55 @@ export function createBoardMemberRoutes(
             updates.joinedAt = existing.joinedAt ?? effectiveDate;
         }
 
-        await db.update(members).set(updates).where(eq(members.id, id));
-
-        await db.insert(memberStatusHistory).values({
-            id: crypto.randomUUID(),
-            memberId: id,
-            fromStatus: existing.status,
-            toStatus,
-            effectiveDate,
-            reason: normalizeNullable(parsed.data.reason),
-            changedByUserId: currentUser?.id ?? null,
-            createdAt: now,
-        });
-
-        // Account-Sperre bei Austritt + sofortiges Löschen offener Sessions
+        // Verknüpften Benutzer vorab prüfen, damit alle Änderungen atomar in einem Batch laufen
         const [linkedUser] = await db
             .select({ id: user.id })
             .from(user)
             .where(eq(user.memberId, id))
             .limit(1);
 
+        const statements: [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]] = [
+            db.update(members).set(updates).where(eq(members.id, id)),
+            db.insert(memberStatusHistory).values({
+                id: crypto.randomUUID(),
+                memberId: id,
+                fromStatus: existing.status,
+                toStatus,
+                effectiveDate,
+                reason: normalizeNullable(parsed.data.reason),
+                changedByUserId: currentUser?.id ?? null,
+                createdAt: now,
+            }),
+        ];
+
         if (linkedUser) {
             if (toStatus === 'left') {
-                await db
-                    .update(user)
-                    .set({
-                        banned: true,
-                        banReason: `Austritt zum ${effectiveDate}`,
-                        updatedAt: now,
-                    })
-                    .where(eq(user.id, linkedUser.id));
-                await db
-                    .delete(session)
-                    .where(eq(session.userId, linkedUser.id));
+                statements.push(
+                    db
+                        .update(user)
+                        .set({
+                            banned: true,
+                            banReason: `Austritt zum ${effectiveDate}`,
+                            updatedAt: now,
+                        })
+                        .where(eq(user.id, linkedUser.id)),
+                    db.delete(session).where(eq(session.userId, linkedUser.id)),
+                );
             } else if (existing.status === 'left') {
-                await db
-                    .update(user)
-                    .set({
-                        banned: false,
-                        banReason: null,
-                        updatedAt: now,
-                    })
-                    .where(eq(user.id, linkedUser.id));
+                statements.push(
+                    db
+                        .update(user)
+                        .set({
+                            banned: false,
+                            banReason: null,
+                            updatedAt: now,
+                        })
+                        .where(eq(user.id, linkedUser.id)),
+                );
             }
         }
+
+        await runAtomicBatch(db, statements);
 
         return c.json({ ok: true, status: toStatus, effectiveDate });
     });

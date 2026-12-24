@@ -7,6 +7,7 @@ import { schema } from './schema.js';
 import { assertSeedAllowed, seedDatabase } from './seed.js';
 
 const DELETE_ORDER = [
+    'rate_limit_buckets',
     'app_error_logs',
     'birthday_gifts',
     'dues_payments',

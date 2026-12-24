@@ -1,9 +1,12 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
+import { secureHeaders } from 'hono/secure-headers';
 import { createDb, type AppDb } from './db/index.js';
 import type { AppBindings } from './env.js';
 import { createAuth } from './lib/auth.js';
+import { getAllowedOrigins } from './lib/origins.js';
 import { createAuthMiddleware } from './middleware/auth.js';
+import { createRateLimitMiddleware } from './middleware/rate-limit.js';
 import { createBoardAbsenceRoutes } from './routes/board-absences.js';
 import { createBoardBirthdayRoutes } from './routes/board-birthdays.js';
 import { createBoardDuesRoutes } from './routes/board-dues.js';
@@ -28,17 +31,24 @@ export function createApp(dbOverride?: AppDb) {
     const getDb = (c: { env: AppBindings['Bindings'] }): AppDb =>
         dbOverride ?? createDb(c.env.DB);
 
+    app.use(
+        '/api/*',
+        secureHeaders({
+            xFrameOptions: 'DENY',
+            xContentTypeOptions: 'nosniff',
+            referrerPolicy: 'no-referrer',
+            strictTransportSecurity: 'max-age=31536000; includeSubDomains',
+            permissionsPolicy: {
+                camera: [],
+                microphone: [],
+                geolocation: [],
+                payment: [],
+            },
+        }),
+    );
+
     app.use('/api/*', async (c, next) => {
-        const extraOrigins = (c.env.EXTRA_TRUSTED_ORIGINS ?? '')
-            .split(',')
-            .map((o) => o.trim())
-            .filter(Boolean);
-        const allowedOrigins = new Set([
-            c.env.APP_URL,
-            ...extraOrigins,
-            'http://localhost:5173',
-            'http://127.0.0.1:5173',
-        ]);
+        const allowedOrigins = new Set(getAllowedOrigins(c.env));
         const corsMiddleware = cors({
             origin: (origin) => (allowedOrigins.has(origin) ? origin : ''),
             allowHeaders: ['Content-Type', 'Authorization'],
@@ -76,6 +86,40 @@ export function createApp(dbOverride?: AppDb) {
             403,
         );
     });
+
+    // Rate-Limiting auf öffentlichen Auth-, Einladungs- & Telemetrie-Endpunkten
+    app.use(
+        '/api/auth/sign-in/*',
+        createRateLimitMiddleware(getDb, {
+            bucket: 'auth:signin',
+            maxRequests: 15,
+            windowSeconds: 15 * 60,
+        }),
+    );
+    app.use(
+        '/api/auth/request-password-reset',
+        createRateLimitMiddleware(getDb, {
+            bucket: 'auth:reset',
+            maxRequests: 5,
+            windowSeconds: 15 * 60,
+        }),
+    );
+    app.use(
+        '/api/invitations/*',
+        createRateLimitMiddleware(getDb, {
+            bucket: 'invitations',
+            maxRequests: 15,
+            windowSeconds: 15 * 60,
+        }),
+    );
+    app.use(
+        '/api/telemetry/*',
+        createRateLimitMiddleware(getDb, {
+            bucket: 'telemetry',
+            maxRequests: 30,
+            windowSeconds: 15 * 60,
+        }),
+    );
 
     // Better Auth (HttpOnly Cookies + Bearer Token Plugin)
     app.on(['GET', 'POST'], '/api/auth/*', (c) => {

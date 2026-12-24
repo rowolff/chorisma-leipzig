@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { desc, eq, lt } from 'drizzle-orm';
+import { desc, eq, gte, lt, sql } from 'drizzle-orm';
 import { ReportClientErrorSchema } from '@chorisma/shared';
 import type { AppDb } from '../db/index.js';
 import { appErrorLogs } from '../db/schema.js';
@@ -7,6 +7,7 @@ import type { AppBindings } from '../env.js';
 import { sanitizeRoutePath, scrubPii } from '../lib/pii-scrub.js';
 
 export const ERROR_LOG_RETENTION_DAYS = 30;
+export const MAX_TELEMETRY_ERRORS_PER_HOUR = 60;
 
 export async function purgeExpiredErrorLogs(
     db: AppDb,
@@ -76,6 +77,20 @@ export function createPublicTelemetryRoutes(
         const parsed = ReportClientErrorSchema.safeParse(body);
         if (!parsed.success) {
             return c.json({ error: 'Ungültiger Fehlerbericht.' }, 400);
+        }
+
+        // Globale Missbrauchs-Obergrenze pro Stunde (Schutz gegen D1-Log-Flooding)
+        const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
+        const [recentCount] = await db
+            .select({ count: sql<number>`count(*)` })
+            .from(appErrorLogs)
+            .where(gte(appErrorLogs.createdAt, oneHourAgo));
+
+        if (Number(recentCount?.count ?? 0) >= MAX_TELEMETRY_ERRORS_PER_HOUR) {
+            return c.json(
+                { error: 'Telemetrie-Kontingent vorübergehend erschöpft.' },
+                429,
+            );
         }
 
         const id = await recordAnonymizedError(db, {
