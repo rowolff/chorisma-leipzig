@@ -57,6 +57,7 @@ jobs:
         working-directory: infra
         run: |
           tofu init \
+            -lockfile=readonly \
             -backend-config="endpoints={s3=\"https://${CLOUDFLARE_ACCOUNT_ID}.eu.r2.cloudflarestorage.com\"}"
 
       - name: Ausschließlich Staging-Ressourcen abbauen (Production bleibt unangetastet)

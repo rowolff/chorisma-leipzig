@@ -61,6 +61,7 @@ jobs:
             exit 1
           fi
           tofu init \
+            -lockfile=readonly \
             -backend-config="endpoints={s3=\"https://${CLOUDFLARE_ACCOUNT_ID}.eu.r2.cloudflarestorage.com\"}"
 
       - name: Konfiguration validieren (tofu validate)
