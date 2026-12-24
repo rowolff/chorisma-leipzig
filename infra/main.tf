@@ -39,6 +39,11 @@ resource "cloudflare_pages_project" "web_staging" {
       compatibility_flags = ["nodejs_compat"]
     }
   }
+
+  # Service Bindings (`API`) & wrangler_config_hash werden von `wrangler pages deploy` verwaltet
+  lifecycle {
+    ignore_changes = [deployment_configs]
+  }
 }
 
 resource "cloudflare_pages_project" "web_prod" {
@@ -55,6 +60,11 @@ resource "cloudflare_pages_project" "web_prod" {
       compatibility_date  = "2026-01-01"
       compatibility_flags = ["nodejs_compat"]
     }
+  }
+
+  # Service Bindings (`API`) & wrangler_config_hash werden von `wrangler pages deploy` verwaltet
+  lifecycle {
+    ignore_changes = [deployment_configs]
   }
 }
 
