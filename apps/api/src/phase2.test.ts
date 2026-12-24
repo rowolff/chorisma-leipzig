@@ -8,6 +8,7 @@ import { createApp } from './app.js';
 import type { AppDb } from './db/index.js';
 import { schema } from './db/schema.js';
 import { DEV_SEED_PASSWORD, seedDatabase } from './db/seed.js';
+import { buildBootstrapAdminSql } from './db/bootstrap-admin.js';
 import type { Env } from './env.js';
 import { parseSenderAddress, sendEmail } from './lib/email.js';
 import type { AttachmentStorage } from './services/news-service.js';
@@ -478,5 +479,47 @@ describe('Phase 2 API – Chorleitung-RBAC, Newsfeed, R2-PDFs, Audit-Log & Passw
         expect(actions).toContain('news.published');
         expect(actions).toContain('news.deleted');
         expect(actions).toContain('auth.password_changed');
+    });
+
+    it('erzeugt gültiges Production Admin-Bootstrap-SQL mit Einmal-Invite (ohne Passwort)', async () => {
+        const freshSqlite = new Database(':memory:');
+        freshSqlite.pragma('foreign_keys = ON');
+        applyDrizzleMigrations(freshSqlite);
+
+        const bootstrap = await buildBootstrapAdminSql({
+            firstName: 'Robert',
+            lastName: 'Admin',
+            email: 'admin-prod@example.test',
+            voiceGroup: 'Bass 1',
+            memberNumber: 'M-001',
+        });
+
+        expect(bootstrap.sql).not.toContain('BEGIN TRANSACTION');
+        expect(bootstrap.sql).not.toContain(bootstrap.token);
+        expect(bootstrap.inviteUrl).toContain('https://chorisma-leipzig.app/invite?token=');
+
+        freshSqlite.exec(bootstrap.sql);
+
+        const freshDb = drizzle(freshSqlite, { schema }) as unknown as AppDb;
+        const freshApp = createApp(freshDb);
+
+        const verifyRes = await freshApp.request(
+            `/api/invitations/verify?token=${encodeURIComponent(bootstrap.token)}`,
+            {},
+            testEnv,
+        );
+        expect(verifyRes.status).toBe(200);
+        const verified = (await verifyRes.json()) as {
+            valid: boolean;
+            role: string;
+            email: string;
+        };
+        expect(verified).toMatchObject({
+            valid: true,
+            role: 'admin',
+            email: 'admin-prod@example.test',
+        });
+
+        freshSqlite.close();
     });
 });
