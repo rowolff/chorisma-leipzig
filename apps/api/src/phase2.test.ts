@@ -232,38 +232,40 @@ describe('Phase 2 API – Chorleitung-RBAC, Newsfeed, R2-PDFs, Audit-Log & Passw
         memberToken = await signInAndGetBearerToken(app, 'mitglied@example.test');
     });
 
-    it('gewährt Chorleitung Zugriff auf News & Proben, blockiert aber Finanzen, Mitglieder & Admin', async () => {
+    it('gewährt Vereinsleitung (Vorstand + Chorleitung) Vollzugriff inkl. News, blockiert aber Audit-Log, Fehlerlogs & Rollenvergabe', async () => {
         const allowedPaths = [
             '/api/board/summary',
             '/api/board/news',
             '/api/board/rehearsals',
             '/api/board/absences',
-        ];
-        for (const p of allowedPaths) {
-            const res = await app.request(
-                p,
-                { headers: { Authorization: `Bearer ${choirDirectorToken}` } },
-                testEnv,
-            );
-            expect(res.status, `Erwartet 200 für Chorleitung auf ${p}`).toBe(200);
-        }
-
-        const forbiddenPaths = [
             '/api/board/dues',
             '/api/board/members',
             '/api/board/trials',
             '/api/board/invitations',
             '/api/board/birthdays',
-            '/api/board/audit',
-            '/api/board/telemetry/errors',
         ];
-        for (const p of forbiddenPaths) {
-            const res = await app.request(
-                p,
-                { headers: { Authorization: `Bearer ${choirDirectorToken}` } },
-                testEnv,
-            );
-            expect(res.status, `Erwartet 403 für Chorleitung auf ${p}`).toBe(403);
+        for (const token of [boardToken, choirDirectorToken]) {
+            for (const p of allowedPaths) {
+                const res = await app.request(
+                    p,
+                    { headers: { Authorization: `Bearer ${token}` } },
+                    testEnv,
+                );
+                expect(res.status, `Erwartet 200 für Vereinsleitung auf ${p}`).toBe(200);
+            }
+
+            const forbiddenPaths = [
+                '/api/board/audit',
+                '/api/board/telemetry/errors',
+            ];
+            for (const p of forbiddenPaths) {
+                const res = await app.request(
+                    p,
+                    { headers: { Authorization: `Bearer ${token}` } },
+                    testEnv,
+                );
+                expect(res.status, `Erwartet 403 für Vereinsleitung auf ${p}`).toBe(403);
+            }
         }
     });
 

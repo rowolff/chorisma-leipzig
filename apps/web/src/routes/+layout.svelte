@@ -37,9 +37,6 @@
 	const showBoardNav = $derived(
 		sessionStore.user ? hasManagementAccess(sessionStore.user.role) : false,
 	);
-	const boardNavLabel = $derived(
-		sessionStore.user?.role === 'choir_director' ? 'Chorleitung' : 'Vorstand',
-	);
 	const logoAccentColor = $derived.by(() => {
 		if (currentPath.startsWith('/directory')) return 'var(--chorisma-amber)';
 		if (currentPath.startsWith('/me')) return 'var(--chorisma-sky)';
@@ -199,7 +196,7 @@
 								? 'bg-[var(--chorisma-purple)] text-white'
 								: 'text-[var(--color-ink)] hover:bg-[var(--color-surface)]'}"
 						>
-							{boardNavLabel}
+							Vereinsleitung
 						</a>
 					{/if}
 				</nav>
@@ -304,7 +301,7 @@
 							? 'text-[var(--color-primary)] border-t-2 border-[var(--chorisma-purple)] font-semibold'
 							: 'text-[var(--color-ink-muted)]'}"
 					>
-						{boardNavLabel}
+						Leitung
 					</a>
 				{/if}
 			</div>

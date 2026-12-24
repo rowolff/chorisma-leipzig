@@ -47,7 +47,7 @@
 		role="alert"
 		class="p-4 bg-[var(--color-danger-bg)] text-[var(--color-danger)] border border-[var(--color-danger)]/30 text-sm"
 	>
-		Dieser Bereich ist ausschließlich für Chorleitung, Vorstand und Admins zugänglich.
+		Dieser Bereich ist ausschließlich für die Vereinsleitung (Vorstand &amp; Chorleitung) und Admins zugänglich.
 	</div>
 {:else}
 	<div class="space-y-6">

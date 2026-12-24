@@ -2,16 +2,14 @@ import type { UserRole } from './schemas.js';
 
 export const ROLE_LABELS: Record<UserRole, string> = {
     member: 'Mitglied',
-    choir_director: 'Chorleitung',
-    board: 'Vorstand',
+    board: 'Vereinsleitung',
     admin: 'Admin',
 };
 
 export const ROLE_HIERARCHY: Record<UserRole, number> = {
     member: 1,
-    choir_director: 2,
-    board: 3,
-    admin: 4,
+    board: 2,
+    admin: 3,
 };
 
 export type Permission =
@@ -46,11 +44,6 @@ const MEMBER_PERMISSIONS: Permission[] = [
 
 const ROLE_PERMISSIONS: Record<UserRole, ReadonlySet<Permission>> = {
     member: new Set<Permission>(MEMBER_PERMISSIONS),
-    choir_director: new Set<Permission>([
-        ...MEMBER_PERMISSIONS,
-        'rehearsal:manage',
-        'news:manage',
-    ]),
     board: new Set<Permission>([
         ...MEMBER_PERMISSIONS,
         'rehearsal:manage',
@@ -88,5 +81,5 @@ export function isBoardOrAdmin(role: UserRole): boolean {
 }
 
 export function hasManagementAccess(role: UserRole): boolean {
-    return role === 'choir_director' || role === 'board' || role === 'admin';
+    return isBoardOrAdmin(role);
 }

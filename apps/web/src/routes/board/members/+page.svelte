@@ -439,8 +439,7 @@
 									class="min-h-[34px] px-2 bg-white border border-[var(--color-border-strong)]"
 								>
 									<option value="member">Mitglied</option>
-									<option value="choir_director">Chorleitung</option>
-									<option value="board">Vorstand</option>
+									<option value="board">Vereinsleitung</option>
 									<option value="admin">Admin</option>
 								</select>
 							</div>
@@ -463,8 +462,7 @@
 									class="min-h-[36px] px-2 bg-white border border-[var(--color-border-strong)]"
 								>
 									<option value="member">Mitglied</option>
-									<option value="choir_director">Chorleitung</option>
-									<option value="board">Vorstand</option>
+									<option value="board">Vereinsleitung</option>
 									{#if isAdmin}
 										<option value="admin">Admin</option>
 									{/if}

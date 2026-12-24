@@ -171,12 +171,10 @@ export function createApp(dbOverride?: AppDb, options?: CreateAppOptions) {
     app.use('/api/news/*', requireAuth, requirePermission('news:read'));
     app.route('/api/news', createMemberNewsRoutes(getDb, getStorage));
 
-    // Board-/Verwaltungsrouten: Basis-Auth + feingranulare RBAC je Bereich
-    // (damit `choir_director` News & Proben verwalten kann, aber keinen Zugriff auf Finanzen/Mitglieder hat)
-    app.use('/api/board', requireAuth);
-    app.use('/api/board/*', requireAuth);
-
-    app.use('/api/board/summary', requirePermission('rehearsal:manage'));
+    // Vereinsleitung (Vorstand + Chorleitung) & Admin:
+    // Rolle `board` (Vereinsleitung) darf alles außer Audit-Log, Fehlerlogs und Rollenverwaltung.
+    app.use('/api/board', requireAuth, requirePermission('members:read_all'));
+    app.use('/api/board/*', requireAuth, requirePermission('members:read_all'));
     app.route('/api/board', createBoardRoutes(getDb));
 
     app.use('/api/board/news', requirePermission('news:manage'));

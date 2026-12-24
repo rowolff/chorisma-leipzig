@@ -1,12 +1,7 @@
 import { z } from 'zod';
 
 // --- Rollen & Berechtigungen ---
-export const UserRoleSchema = z.enum([
-    'member',
-    'choir_director',
-    'board',
-    'admin',
-]);
+export const UserRoleSchema = z.enum(['member', 'board', 'admin']);
 export type UserRole = z.infer<typeof UserRoleSchema>;
 
 export const MemberStatusSchema = z.enum([

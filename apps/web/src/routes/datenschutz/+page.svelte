@@ -74,9 +74,10 @@
 					Beitragsdaten anderer Mitglieder.
 				</li>
 				<li>
-					<strong class="text-[var(--color-ink)]">Vorstand &amp; Admins:</strong>
-					Erweiterte Stammdaten, Anwesenheiten und Beitragsdaten sind serverseitig strikt auf
-					autorisierte Vorstands- und Admin-Accounts beschränkt.
+					<strong class="text-[var(--color-ink)]">Vereinsleitung (Vorstand &amp; Chorleitung) &amp; Admins:</strong>
+					Erweiterte Stammdaten, Anwesenheiten, News-Verwaltung und Beitragsdaten sind serverseitig
+					strikt auf autorisierte Accounts der Vereinsleitung sowie Admins beschränkt; Audit- und
+					Fehlerlogs sind ausschließlich Admins vorbehalten.
 				</li>
 			</ul>
 		</section>

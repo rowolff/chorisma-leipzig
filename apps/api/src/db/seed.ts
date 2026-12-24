@@ -74,6 +74,7 @@ interface SeedMemberSpec {
     scarfIssued?: boolean;
     folderIssued?: boolean;
     accountRole?: UserRole;
+    accountKey?: string;
 }
 
 function deterministicUuid(index: number): string {
@@ -582,7 +583,8 @@ const FANTASY_MEMBERS: SeedMemberSpec[] = [
         joinedAt: '2016-09-01',
         scarfIssued: false,
         folderIssued: true,
-        accountRole: 'choir_director',
+        accountRole: 'board',
+        accountKey: 'choir_director',
     },
     {
         id: deterministicUuid(23),
@@ -783,7 +785,8 @@ export async function seedDatabase(
     let adminUserId: string | null = null;
 
     for (const m of accountSpecs) {
-        const userId = `user-${m.accountRole}`;
+        const key = m.accountKey ?? m.accountRole!;
+        const userId = `user-${key}`;
         if (m.accountRole === 'admin') {
             adminUserId = userId;
         }
@@ -804,7 +807,7 @@ export async function seedDatabase(
 
         db.insert(account)
             .values({
-                id: `acc-${m.accountRole}`,
+                id: `acc-${key}`,
                 accountId: userId,
                 providerId: 'credential',
                 userId,
@@ -1243,8 +1246,8 @@ async function runCli(): Promise<void> {
         console.log(`  Proben       : ${result.rehearsalsCount} (Donnerstagsproben)`);
         console.log(`  Login-Konten : ${result.usersCount} (Passwort: ${result.demoPassword})`);
         console.log('    - admin@example.test        (admin)');
-        console.log('    - vorstand@example.test     (board)');
-        console.log('    - chorleitung@example.test  (choir_director)');
+        console.log('    - vorstand@example.test     (board / Vereinsleitung)');
+        console.log('    - chorleitung@example.test  (board / Vereinsleitung)');
         console.log('    - mitglied@example.test     (member)');
         console.log(`  Test-Invite  : /invite?token=${result.sampleInviteToken}`);
     } finally {

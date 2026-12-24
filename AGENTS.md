@@ -25,7 +25,7 @@ Die Anwendung löst die bisherige Google-Sheets-Mitgliederverwaltung ab und wird
 2. **E-Mail-Schutz in Local & Staging:**
    - Wenn `EMAIL_MODE !== "live"`, dürfen keine externen E-Mail-APIs aufgerufen werden (nur Console-Log oder lokales Dev-Preview).
 3. **Rollen & minimale Datenexposition (Server-Side RBAC):**
-   - Rollen: `member`, `choir_director` (News & Proben/Anwesenheit ohne Finanzen/Mitglieder-Stammdaten), `board`, `admin`.
+   - Rollen: `member` („Mitglied“), `board` („Vereinsleitung“ – gemeinsame Rolle für Vorstand & Chorleitung mit Zugriff auf News, Proben, Mitglieder, Schnupperer, Beiträge & Geburtstage, jedoch ohne Audit-Log, Fehlerlogs und Rollenverwaltung), `admin` („Admin“).
    - Jede API-Route prüft Authentifizierung und Rolle serverseitig.
    - `GET /api/directory` für `member` darf **ausschließlich** `id`, `firstName`, `lastName`, `nameTag` und `voiceGroup` selektieren – **niemals** Adresse, Telefonnummer, E-Mail, Geburtsdatum oder Beitragsdaten.
 4. **Geldbeträge & Daten:**
@@ -68,7 +68,7 @@ Die Anwendung löst die bisherige Google-Sheets-Mitgliederverwaltung ab und wird
    - **Geburtstagsliste (`/board/birthdays`):** Chronologische Übersicht mit Schokoladenwunsch, Checkboxen (besorgt / überreicht) und Filter-Toggle zum Ausblenden bereits überreichter Einträge.
 
 ### Phase 2 – Newsfeed (Startseite `/` nach Login) & Production-Readiness (**umgesetzt**)
-- **Rolle `choir_director` (Chorleitung):** Eigene Rolle für Newsfeed, Proben & Fehlzeiten-Radar ohne Zugriff auf Finanzen, Mitglieder-Stammdaten, Einladungen oder Admin-Logs (inkl. lokalem/staging Demo-Account `chorleitung@example.test`).
+- **Vereinte Rolle `board` („Vereinsleitung“ für Vorstand & Chorleitung):** Vorstand und Chorleitung teilen eine gemeinsame RBAC-Rolle mit Vollzugriff auf Newsfeed, Proben & QR, Fehlzeiten, Schnupperer, Mitglieder, Beiträge und Geburtstage – ausschließlich Audit-Log (`/board/audit`), Fehlerlogs (`/board/errors`) und Rollenvergabe bleiben `admin`-exklusiv. Beide lokalen Demo-Konten (`vorstand@example.test` & `chorleitung@example.test`) nutzen diese Rolle.
 - **Newsfeed & PDF-Anhänge:** Vorstand & Chorleitung erstellen News-Beiträge (Konzertprogramme, Probeninfos, Events) in Markdown (escape-first XSS-sicherer Renderer) inkl. **PDF-Anhängen** (Magic-Byte-Prüfung `%PDF-`, max. 10 MB, gespeichert in Cloudflare R2 in EU-Jurisdiktion, Auslieferung streng nur für eingeloggte Nutzer via `GET /api/news/attachments/:id`).
 - Newsfeed ersetzt den Platzhalter auf `/` als primäre Startseite nach dem Login; Verwaltung unter `/board/news`.
 - **E-Mail-Versand via Brevo (EU):** Beim Veröffentlichen optionaler automatischer Einzelversand an gewählte Zielgruppe (niemals BCC, `From: news@chorisma-leipzig.de`, **`Reply-To: chorisma2000@gmail.com`**) inkl. Link zum Beitrag / PDF-Anhang via Brevo HTTP-REST-API (`EMAIL_API_KEY` Worker-Secret bei `EMAIL_MODE = "live"`, asynchron via `executionCtx.waitUntil`). Bei `EMAIL_MODE !== "live"` garantiert keine externen API-Calls.

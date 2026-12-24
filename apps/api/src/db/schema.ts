@@ -95,9 +95,7 @@ export const user = sqliteTable('user', {
         .notNull()
         .default(false),
     image: text('image'),
-    role: text('role', {
-        enum: ['member', 'choir_director', 'board', 'admin'],
-    })
+    role: text('role', { enum: ['member', 'board', 'admin'] })
         .notNull()
         .default('member'),
     memberId: text('member_id')
@@ -180,9 +178,7 @@ export const invitations = sqliteTable(
         memberId: text('member_id')
             .notNull()
             .references(() => members.id, { onDelete: 'cascade' }),
-        role: text('role', {
-            enum: ['member', 'choir_director', 'board', 'admin'],
-        })
+        role: text('role', { enum: ['member', 'board', 'admin'] })
             .notNull()
             .default('member'),
         invitedByUserId: text('invited_by_user_id').references(() => user.id, {

@@ -108,18 +108,14 @@
 </script>
 
 <svelte:head>
-	<title>Verwaltung – CHORisma Leipzig</title>
+	<title>Vereinsleitung – CHORisma Leipzig</title>
 </svelte:head>
 
 <div class="space-y-6">
 	<div class="border-l-4 border-[var(--chorisma-purple)] pl-4">
-		<h1 class="text-2xl font-bold">
-			{userRole === 'choir_director' ? 'Chorleitung' : 'Vorstandsbereich'}
-		</h1>
+		<h1 class="text-2xl font-bold">Vereinsleitung</h1>
 		<p class="text-sm text-[var(--color-ink-muted)] mt-1">
-			{userRole === 'choir_director'
-				? 'Newsfeed, Probenplanung und Anwesenheiten für CHORisma Leipzig e.V.'
-				: 'Zentrale Vereinsverwaltung für CHORisma Leipzig e.V.'}
+			Zentrale Vereins- und Probenverwaltung für Vorstand &amp; Chorleitung von CHORisma Leipzig e.V.
 		</p>
 	</div>
 
