@@ -172,19 +172,17 @@ flowchart LR
 4. **Umgebungsgebundene CORS/Auth-Origins – ✅ umgesetzt:**
    - `apps/api/src/lib/origins.ts` erlaubt `http://localhost:5173` / `127.0.0.1:5173` ausschließlich bei `APP_ENV === "local"` (niemals in Staging oder Production).
 
-#### P1 – Vor Production Go-Live (nach Phase 2) umsetzen
-4. **Security Audit Log (`audit_logs`) für privilegierte Aktionen (CC7.2 / CC6.2):**
-   - Aktuell gibt es nur `member_status_history`, aber kein zentrales Audit-Log für Rollenänderungen (`admin`), Einladungs-Erstellung/-Widerruf, Beitragsbuchungen/-stornos, Stammdatenänderungen oder gehäufte Login-Fehlschläge.
-   - *Maßnahme:* Append-only Tabelle `audit_logs` (`actorUserId`, `action`, `targetType`, `targetId`, `createdAt`, ohne sensible Feldwerte) + Admin-Ansicht.
-5. **CI/CD & Account-Governance (CC6.2 / CC6.3 / CC8.1):**
+#### P1 – Vor Production Go-Live (Phase 2 – Code umgesetzt, manuelle Account-Settings offen)
+4. **Security Audit Log (`audit_logs`) für privilegierte Aktionen (CC7.2 / CC6.2) – ✅ umgesetzt:**
+   - Append-only Tabelle `audit_logs` (`apps/api/src/services/audit-service.ts`) protokolliert Rollenänderungen, Einladungen, Statuswechsel, Schnupperer-Aufnahmen, Beitragsbuchungen/-stornos, Jahreswechsel, News-Aktionen und Passwortänderungen ohne sensible Feldwerte; Admin-Ansicht unter `/board/audit`.
+5. **Passwort-Ändern & Supply-Chain-Scanning (CC6.1 / CC8.1) – ✅ umgesetzt:**
+   - Eingeloggte Mitglieder können ihr Passwort direkt unter `/me` ändern (`POST /api/me/change-password`, optional inkl. Abmeldung anderer Sitzungen).
+   - `.github/dependabot.yml` (npm, GitHub Actions, OpenTofu) sowie `pnpm audit --prod --audit-level=high` in `.github/workflows/ci.yml` sind aktiv.
+6. **Manuelle CI/CD- & Account-Governance vor dem ersten Production-Deploy (CC6.2 / CC6.3 / CC8.1) – ⏳ manuell in GitHub/Cloudflare:**
    - **GitHub Branch Protection** auf `main` (CI muss grün sein, keine Force-Pushes).
    - **GitHub Environment Protection** für `production` (Required Reviewer vor jedem Prod-Deploy).
-   - **Getrennte Cloudflare API Tokens** als Environment-Secrets für `staging` vs. `production` (Least Privilege).
-   - **Dependency Scanning:** GitHub Dependabot Alerts + `pnpm audit --audit-level=high` im CI-Workflow + GitHub Secret Scanning / Push Protection aktivieren.
-   - **2FA im Cloudflare-Account** (`chorisma2000@gmail.com`) und im GitHub-Account verpflichtend aktivieren.
-6. **Passwort-Ändern & optional 2FA für Vorstand/Admins (CC6.1):**
-   - Eingeloggte Mitglieder sollten ihr Passwort unter `/me` direkt ändern können (nicht nur über „Passwort vergessen“).
-   - Für `board`- und `admin`-Accounts empfiehlt sich langfristig 2FA (z. B. Better Auth `twoFactor()`-Plugin mit Authenticator-App), da diese Rollen Zugriff auf alle Stammdaten und Finanzen haben.
+   - **Getrennte Cloudflare API Tokens** als Environment-Secrets für `staging` vs. `production` (Least Privilege) + `EMAIL_API_KEY` (Brevo) als Production-Secret.
+   - **2FA im Cloudflare-Account** (`chorisma2000@gmail.com`) und im GitHub-Account verpflichtend aktivieren (optional später TOTP-2FA für `board`/`admin` in der App).
 
 #### P2 – Nice-to-have / Betriebliche Reife
 7. **Staging-Zugriffsschutz & Restore-Übung (CC6.6 / A1.3):**

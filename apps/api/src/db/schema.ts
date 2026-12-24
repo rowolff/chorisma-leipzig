@@ -95,7 +95,9 @@ export const user = sqliteTable('user', {
         .notNull()
         .default(false),
     image: text('image'),
-    role: text('role', { enum: ['member', 'board', 'admin'] })
+    role: text('role', {
+        enum: ['member', 'choir_director', 'board', 'admin'],
+    })
         .notNull()
         .default('member'),
     memberId: text('member_id')
@@ -178,7 +180,9 @@ export const invitations = sqliteTable(
         memberId: text('member_id')
             .notNull()
             .references(() => members.id, { onDelete: 'cascade' }),
-        role: text('role', { enum: ['member', 'board', 'admin'] })
+        role: text('role', {
+            enum: ['member', 'choir_director', 'board', 'admin'],
+        })
             .notNull()
             .default('member'),
         invitedByUserId: text('invited_by_user_id').references(() => user.id, {
@@ -424,6 +428,90 @@ export const rateLimitBuckets = sqliteTable(
     ],
 );
 
+// ============================================================================
+// 9. Newsfeed & PDF-Anhänge (Phase 2 – R2 EU-Storage, Auth-geschützt)
+// ============================================================================
+
+export const newsPosts = sqliteTable(
+    'news_posts',
+    {
+        id: text('id').primaryKey(),
+        title: text('title').notNull(),
+        contentMarkdown: text('content_markdown').notNull(),
+        category: text('category', {
+            enum: ['general', 'rehearsal', 'concert', 'event'],
+        })
+            .notNull()
+            .default('general'),
+        pinned: integer('pinned', { mode: 'boolean' }).notNull().default(false),
+        authorUserId: text('author_user_id').references(() => user.id, {
+            onDelete: 'set null',
+        }),
+        authorName: text('author_name').notNull(),
+        emailTargetAudience: text('email_target_audience', {
+            enum: ['active', 'active_and_passive', 'all_with_trials'],
+        }),
+        emailSentAt: integer('email_sent_at', { mode: 'timestamp_ms' }),
+        emailRecipientCount: integer('email_recipient_count'),
+        publishedAt: integer('published_at', { mode: 'timestamp_ms' }).notNull(),
+        createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+        updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+    },
+    (table) => [
+        index('news_posts_published_at_idx').on(
+            table.pinned,
+            table.publishedAt,
+        ),
+    ],
+);
+
+export const newsAttachments = sqliteTable(
+    'news_attachments',
+    {
+        id: text('id').primaryKey(),
+        postId: text('post_id').references(() => newsPosts.id, {
+            onDelete: 'cascade',
+        }),
+        r2Key: text('r2_key').notNull().unique(),
+        fileName: text('file_name').notNull(),
+        contentType: text('content_type')
+            .notNull()
+            .default('application/pdf'),
+        sizeBytes: integer('size_bytes').notNull(),
+        uploadedByUserId: text('uploaded_by_user_id').references(
+            () => user.id,
+            { onDelete: 'set null' },
+        ),
+        createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+    },
+    (table) => [index('news_attachments_post_idx').on(table.postId)],
+);
+
+// ============================================================================
+// 10. Append-Only Security Audit Log (Phase 2 / SOC 2 P1)
+// ============================================================================
+
+export const auditLogs = sqliteTable(
+    'audit_logs',
+    {
+        id: text('id').primaryKey(),
+        actorUserId: text('actor_user_id').references(() => user.id, {
+            onDelete: 'set null',
+        }),
+        actorEmail: text('actor_email'),
+        actorRole: text('actor_role'),
+        action: text('action').notNull(),
+        targetType: text('target_type').notNull(),
+        targetId: text('target_id'),
+        summary: text('summary').notNull(),
+        createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+    },
+    (table) => [
+        index('audit_logs_created_at_idx').on(table.createdAt),
+        index('audit_logs_action_idx').on(table.action),
+    ],
+);
+
 export const schema = {
     members,
     user,
@@ -440,6 +528,9 @@ export const schema = {
     birthdayGifts,
     appErrorLogs,
     rateLimitBuckets,
+    newsPosts,
+    newsAttachments,
+    auditLogs,
 };
 
 export type Schema = typeof schema;

@@ -5,6 +5,7 @@ import type { AppDb } from '../db/index.js';
 import { invitations, members, user } from '../db/schema.js';
 import type { AppBindings } from '../env.js';
 import { createInvitationForMember } from '../lib/member-helpers.js';
+import { recordAuditEvent } from '../services/audit-service.js';
 
 export function createBoardInvitationRoutes(
     getDb: (c: { env: AppBindings['Bindings'] }) => AppDb,
@@ -133,6 +134,14 @@ export function createBoardInvitationRoutes(
             expiresInDays: parsed.data.expiresInDays,
         });
 
+        await recordAuditEvent(db, {
+            actor: currentUser,
+            action: 'invitation.created',
+            targetType: 'invitation',
+            targetId: created.id,
+            summary: `Einladung mit Rolle "${parsed.data.role}" für ${member.memberNumber ?? member.id.slice(0, 8)} erstellt`,
+        });
+
         return c.json(
             {
                 ok: true,
@@ -172,6 +181,14 @@ export function createBoardInvitationRoutes(
             .update(invitations)
             .set({ revokedAt: new Date() })
             .where(eq(invitations.id, id));
+
+        await recordAuditEvent(db, {
+            actor: c.get('user'),
+            action: 'invitation.revoked',
+            targetType: 'invitation',
+            targetId: id,
+            summary: `Einladung ${id.slice(0, 8)} widerrufen`,
+        });
 
         return c.json({ ok: true });
     });

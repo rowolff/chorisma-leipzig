@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { formatIsoDateDe } from '@chorisma/shared';
-	import { updateMyProfile } from '$lib/api/auth';
+	import { changeMyPassword, updateMyProfile } from '$lib/api/auth';
 	import { sessionStore } from '$lib/state/session.svelte';
 
 	let address = $state('');
@@ -11,6 +11,15 @@
 	let saving = $state(false);
 	let statusMessage = $state<string | null>(null);
 	let initialized = $state(false);
+
+	// Passwort ändern (Phase 2 Security P1)
+	let currentPassword = $state('');
+	let newPassword = $state('');
+	let confirmPassword = $state('');
+	let revokeOtherSessions = $state(false);
+	let changingPassword = $state(false);
+	let passwordMessage = $state<string | null>(null);
+	let passwordError = $state<string | null>(null);
 
 	const member = $derived(sessionStore.profile?.member ?? null);
 
@@ -44,6 +53,42 @@
 				err instanceof Error ? err.message : 'Speichern fehlgeschlagen.';
 		} finally {
 			saving = false;
+		}
+	}
+
+	async function handlePasswordChange(event: SubmitEvent) {
+		event.preventDefault();
+		passwordMessage = null;
+		passwordError = null;
+
+		if (newPassword.length < 10) {
+			passwordError = 'Das neue Passwort muss mindestens 10 Zeichen lang sein.';
+			return;
+		}
+		if (newPassword !== confirmPassword) {
+			passwordError = 'Die beiden neuen Passwörter stimmen nicht überein.';
+			return;
+		}
+
+		changingPassword = true;
+		try {
+			await changeMyPassword({
+				currentPassword,
+				newPassword,
+				revokeOtherSessions,
+			});
+			currentPassword = '';
+			newPassword = '';
+			confirmPassword = '';
+			revokeOtherSessions = false;
+			passwordMessage = 'Dein Passwort wurde erfolgreich geändert.';
+		} catch (err) {
+			passwordError =
+				err instanceof Error
+					? err.message
+					: 'Passwortänderung fehlgeschlagen.';
+		} finally {
+			changingPassword = false;
 		}
 	}
 </script>
@@ -147,6 +192,93 @@
 				class="min-h-[46px] px-6 bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-white font-semibold cursor-pointer disabled:opacity-60"
 			>
 				{saving ? 'Speichere …' : 'Änderungen speichern'}
+			</button>
+		</form>
+
+		<form
+			onsubmit={handlePasswordChange}
+			class="border border-[var(--color-border)] bg-[var(--color-canvas)] p-5 space-y-4"
+		>
+			<div>
+				<h2 class="text-lg font-bold">Passwort ändern</h2>
+				<p class="text-xs text-[var(--color-ink-muted)] mt-0.5">
+					Mindestens 10 Zeichen. Aus Sicherheitsgründen wird dein aktuelles Passwort geprüft.
+				</p>
+			</div>
+
+			<div>
+				<label for="cur-pw" class="block text-sm font-semibold mb-1">
+					Aktuelles Passwort
+				</label>
+				<input
+					id="cur-pw"
+					type="password"
+					required
+					autocomplete="current-password"
+					bind:value={currentPassword}
+					class="w-full min-h-[44px] px-3 bg-[var(--color-surface)] border border-[var(--color-border-strong)]"
+				/>
+			</div>
+
+			<div class="grid gap-4 sm:grid-cols-2">
+				<div>
+					<label for="new-pw" class="block text-sm font-semibold mb-1">
+						Neues Passwort
+					</label>
+					<input
+						id="new-pw"
+						type="password"
+						required
+						minlength="10"
+						autocomplete="new-password"
+						bind:value={newPassword}
+						class="w-full min-h-[44px] px-3 bg-[var(--color-surface)] border border-[var(--color-border-strong)]"
+					/>
+				</div>
+				<div>
+					<label for="confirm-pw" class="block text-sm font-semibold mb-1">
+						Neues Passwort wiederholen
+					</label>
+					<input
+						id="confirm-pw"
+						type="password"
+						required
+						minlength="10"
+						autocomplete="new-password"
+						bind:value={confirmPassword}
+						class="w-full min-h-[44px] px-3 bg-[var(--color-surface)] border border-[var(--color-border-strong)]"
+					/>
+				</div>
+			</div>
+
+			<label class="flex items-center gap-3 min-h-[40px] cursor-pointer">
+				<input
+					type="checkbox"
+					bind:checked={revokeOtherSessions}
+					class="w-4 h-4 accent-[var(--color-primary)]"
+				/>
+				<span class="text-xs text-[var(--color-ink-muted)]">
+					Alle anderen angemeldeten Geräte automatisch abmelden
+				</span>
+			</label>
+
+			{#if passwordError}
+				<p role="alert" class="text-sm font-medium text-[var(--color-danger)]">
+					{passwordError}
+				</p>
+			{/if}
+			{#if passwordMessage}
+				<p class="text-sm font-medium text-[var(--color-success)]">
+					{passwordMessage}
+				</p>
+			{/if}
+
+			<button
+				type="submit"
+				disabled={changingPassword}
+				class="min-h-[44px] px-5 bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] border border-[var(--color-border-strong)] text-[var(--color-ink)] font-semibold text-sm cursor-pointer disabled:opacity-60"
+			>
+				{changingPassword ? 'Ändere Passwort …' : 'Passwort aktualisieren'}
 			</button>
 		</form>
 	</div>

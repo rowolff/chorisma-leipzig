@@ -1,30 +1,40 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { isBoardOrAdmin } from '@chorisma/shared';
+	import {
+		hasManagementAccess,
+		hasPermission,
+		type Permission,
+	} from '@chorisma/shared';
 	import { sessionStore } from '$lib/state/session.svelte';
 
 	let { children } = $props();
 
 	const currentPath = $derived(page.url.pathname);
-	const allowed = $derived(
-		sessionStore.user ? isBoardOrAdmin(sessionStore.user.role) : false,
-	);
-	const isAdmin = $derived(sessionStore.user?.role === 'admin');
+	const userRole = $derived(sessionStore.user?.role ?? null);
+	const allowed = $derived(userRole ? hasManagementAccess(userRole) : false);
 
-	const baseNavItems = [
-		{ href: '/board', label: 'Übersicht', exact: true },
-		{ href: '/board/rehearsals', label: 'Proben & QR', exact: false },
-		{ href: '/board/absences', label: 'Fehlzeiten', exact: false },
-		{ href: '/board/trials', label: 'Schnupperer', exact: false },
-		{ href: '/board/members', label: 'Mitglieder', exact: false },
-		{ href: '/board/dues', label: 'Beiträge', exact: false },
-		{ href: '/board/birthdays', label: 'Geburtstage', exact: false },
+	const allNavItems: Array<{
+		href: string;
+		label: string;
+		exact: boolean;
+		permission: Permission;
+	}> = [
+		{ href: '/board', label: 'Übersicht', exact: true, permission: 'rehearsal:manage' },
+		{ href: '/board/news', label: 'Newsfeed', exact: false, permission: 'news:manage' },
+		{ href: '/board/rehearsals', label: 'Proben & QR', exact: false, permission: 'rehearsal:manage' },
+		{ href: '/board/absences', label: 'Fehlzeiten', exact: false, permission: 'rehearsal:manage' },
+		{ href: '/board/trials', label: 'Schnupperer', exact: false, permission: 'members:manage' },
+		{ href: '/board/members', label: 'Mitglieder', exact: false, permission: 'members:manage' },
+		{ href: '/board/dues', label: 'Beiträge', exact: false, permission: 'dues:manage' },
+		{ href: '/board/birthdays', label: 'Geburtstage', exact: false, permission: 'birthdays:manage' },
+		{ href: '/board/audit', label: 'Audit-Log', exact: false, permission: 'audit:read' },
+		{ href: '/board/errors', label: 'Fehlerlogs', exact: false, permission: 'admin:manage_roles' },
 	];
 
 	const navItems = $derived(
-		isAdmin
-			? [...baseNavItems, { href: '/board/errors', label: 'Fehlerlogs', exact: false }]
-			: baseNavItems,
+		userRole
+			? allNavItems.filter((item) => hasPermission(userRole, item.permission))
+			: [],
 	);
 
 	function isActive(href: string, exact: boolean): boolean {
@@ -37,12 +47,12 @@
 		role="alert"
 		class="p-4 bg-[var(--color-danger-bg)] text-[var(--color-danger)] border border-[var(--color-danger)]/30 text-sm"
 	>
-		Dieser Bereich ist ausschließlich für Vorstand und Admins zugänglich.
+		Dieser Bereich ist ausschließlich für Chorleitung, Vorstand und Admins zugänglich.
 	</div>
 {:else}
 	<div class="space-y-6">
 		<nav
-			aria-label="Vorstands-Navigation"
+			aria-label="Verwaltungs-Navigation"
 			class="flex gap-1.5 overflow-x-auto pb-2 border-b border-[var(--color-border)]"
 		>
 			{#each navItems as item}

@@ -107,6 +107,7 @@ describe('Seed Guard (AGENTS.md §4.1)', () => {
         const sql = await generateFantasySeedSql();
         expect(sql).toContain('admin@example.test');
         expect(sql).toContain('vorstand@example.test');
+        expect(sql).toContain('chorleitung@example.test');
         expect(sql).toContain('mitglied@example.test');
         expect(sql).not.toContain('BEGIN TRANSACTION');
 
@@ -126,7 +127,7 @@ describe('Seed Guard (AGENTS.md §4.1)', () => {
         ).c;
         freshSqlite.close();
         expect(memberCount).toBe(28);
-        expect(userCount).toBe(3);
+        expect(userCount).toBe(4);
     });
 });
 

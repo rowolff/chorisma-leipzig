@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { eq, sql } from 'drizzle-orm';
 import type { AppDb } from '../db/index.js';
-import { members, rehearsals } from '../db/schema.js';
+import { members, newsPosts, rehearsals } from '../db/schema.js';
 import type { AppBindings } from '../env.js';
 
 export function createBoardRoutes(
@@ -28,6 +28,12 @@ export function createBoardRoutes(
             .from(rehearsals)
             .where(eq(rehearsals.status, 'scheduled'));
 
+        const [newsCount] = await db
+            .select({
+                count: sql<number>`count(*)`,
+            })
+            .from(newsPosts);
+
         return c.json({
             members: {
                 total: Number(memberCounts?.total ?? 0),
@@ -36,6 +42,7 @@ export function createBoardRoutes(
                 trials: Number(memberCounts?.trials ?? 0),
             },
             scheduledRehearsals: Number(scheduledRehearsals?.count ?? 0),
+            newsPosts: Number(newsCount?.count ?? 0),
         });
     });
 

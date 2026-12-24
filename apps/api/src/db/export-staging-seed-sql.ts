@@ -9,6 +9,9 @@ import { assertSeedAllowed, seedDatabase } from './seed.js';
 const DELETE_ORDER = [
     'rate_limit_buckets',
     'app_error_logs',
+    'audit_logs',
+    'news_attachments',
+    'news_posts',
     'birthday_gifts',
     'dues_payments',
     'dues_assessments',
@@ -38,6 +41,9 @@ const INSERT_ORDER = [
     'dues_assessments',
     'dues_payments',
     'birthday_gifts',
+    'news_posts',
+    'news_attachments',
+    'audit_logs',
 ] as const;
 
 function sqlLiteral(value: unknown): string {

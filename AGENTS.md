@@ -25,7 +25,7 @@ Die Anwendung löst die bisherige Google-Sheets-Mitgliederverwaltung ab und wird
 2. **E-Mail-Schutz in Local & Staging:**
    - Wenn `EMAIL_MODE !== "live"`, dürfen keine externen E-Mail-APIs aufgerufen werden (nur Console-Log oder lokales Dev-Preview).
 3. **Rollen & minimale Datenexposition (Server-Side RBAC):**
-   - Rollen: `member`, `board`, `admin` (Perspektive für Phase 2: optional `choir_director` für News & Anwesenheit ohne Finanzen).
+   - Rollen: `member`, `choir_director` (News & Proben/Anwesenheit ohne Finanzen/Mitglieder-Stammdaten), `board`, `admin`.
    - Jede API-Route prüft Authentifizierung und Rolle serverseitig.
    - `GET /api/directory` für `member` darf **ausschließlich** `id`, `firstName`, `lastName`, `nameTag` und `voiceGroup` selektieren – **niemals** Adresse, Telefonnummer, E-Mail, Geburtsdatum oder Beitragsdaten.
 4. **Geldbeträge & Daten:**
@@ -67,18 +67,17 @@ Die Anwendung löst die bisherige Google-Sheets-Mitgliederverwaltung ab und wird
    - **Beiträge & Jahreswechsel (`/board/dues`):** Jahres-Sätze (`dues_settings`, z. B. 2027: 200 € / 130 € / 60 €), Ratenzahlungen (`dues_payments`), Saldo & idempotenter Jahreswechsel-Assistent.
    - **Geburtstagsliste (`/board/birthdays`):** Chronologische Übersicht mit Schokoladenwunsch, Checkboxen (besorgt / überreicht) und Filter-Toggle zum Ausblenden bereits überreichter Einträge.
 
-### Phase 2 – Newsfeed (Startseite `/` nach Login) & Production-Readiness
-- Vorstand & Chorleitung erstellen News-Beiträge (Konzertprogramme, Probeninfos, Events) in Markdown inkl. **PDF-Anhängen** (gespeichert in Cloudflare R2, EU-Jurisdiktion, Auslieferung nur für eingeloggte Nutzer).
-- Newsfeed ersetzt den Platzhalter auf `/` als primäre Startseite nach dem Login.
-- Beim Veröffentlichen optionaler **automatischer E-Mail-Versand** an gewählte Zielgruppe (einzelne Mails statt BCC, `From: news@chorisma-leipzig.de`, **`Reply-To: chorisma2000@gmail.com`**) inkl. Link zum Beitrag / PDF-Anhang.
-- **Vorgemerkter E-Mail-Provider für `EMAIL_MODE = "live"` (Passwort-Reset, Invites & Newsfeed):** **Brevo** (EU-Anbieter, 300 Mails/Tag kostenlos, direkte HTTP-REST-API aus Cloudflare Workers via `EMAIL_API_KEY` Secret). Versand größerer Newsfeed-Batches asynchron.
-- **Vorgemerkte DDD-Schritte für Phase 2:**
-  - Einführung einer schlanken Domain-Service-Schicht (`apps/api/src/services/`, z. B. für Newsfeed-Publish, Brevo-Batch-Versand und bestehende Multi-Step-Flows), damit Fachlogik sauber von Hono-HTTP-Handlern getrennt bleibt.
-  - Asynchroner Versand größerer Newsfeed-Batches über entkoppelte Versandlogik (`ctx.waitUntil` / Outbox-Tabelle oder Cloudflare Queues).
-- **Vorgemerkte Security-P1-Schritte vor dem ersten Production-Deploy (nach Phase 2):**
-  - Append-only **Security Audit Log (`audit_logs`)** für Rollenwechsel, Einladungen, Beitragsbuchungen/-stornos und Stammdatenänderungen inkl. Admin-Ansicht.
-  - **Passwort-Ändern** für eingeloggte Nutzer unter `/me` sowie optional **2FA (TOTP)** für `board` & `admin`.
-  - **Governance & Supply Chain:** GitHub Branch Protection auf `main`, Environment Protection (`production` mit Required Reviewer), getrennte Cloudflare-API-Tokens für Staging vs. Production, GitHub Dependabot + Secret Scanning + `pnpm audit` in CI sowie 2FA im Cloudflare- & GitHub-Account.
+### Phase 2 – Newsfeed (Startseite `/` nach Login) & Production-Readiness (**umgesetzt**)
+- **Rolle `choir_director` (Chorleitung):** Eigene Rolle für Newsfeed, Proben & Fehlzeiten-Radar ohne Zugriff auf Finanzen, Mitglieder-Stammdaten, Einladungen oder Admin-Logs (inkl. lokalem/staging Demo-Account `chorleitung@example.test`).
+- **Newsfeed & PDF-Anhänge:** Vorstand & Chorleitung erstellen News-Beiträge (Konzertprogramme, Probeninfos, Events) in Markdown (escape-first XSS-sicherer Renderer) inkl. **PDF-Anhängen** (Magic-Byte-Prüfung `%PDF-`, max. 10 MB, gespeichert in Cloudflare R2 in EU-Jurisdiktion, Auslieferung streng nur für eingeloggte Nutzer via `GET /api/news/attachments/:id`).
+- Newsfeed ersetzt den Platzhalter auf `/` als primäre Startseite nach dem Login; Verwaltung unter `/board/news`.
+- **E-Mail-Versand via Brevo (EU):** Beim Veröffentlichen optionaler automatischer Einzelversand an gewählte Zielgruppe (niemals BCC, `From: news@chorisma-leipzig.de`, **`Reply-To: chorisma2000@gmail.com`**) inkl. Link zum Beitrag / PDF-Anhang via Brevo HTTP-REST-API (`EMAIL_API_KEY` Worker-Secret bei `EMAIL_MODE = "live"`, asynchron via `executionCtx.waitUntil`). Bei `EMAIL_MODE !== "live"` garantiert keine externen API-Calls.
+- **DDD Domain-Service-Schicht (`apps/api/src/services/`):** Fachlogik für Newsfeed-Publish/R2-Upload (`news-service.ts`), Schnupperer-Aufnahme & Statuswechsel (`member-service.ts`) sowie Audit-Logging (`audit-service.ts`) sauber von den Hono-HTTP-Handlern getrennt.
+- **Security P1 (Code-seitig umgesetzt):**
+  - Append-only **Security Audit Log (`audit_logs`)** für Rollenwechsel, Einladungen, Statuswechsel, Beitragsbuchungen/-stornos, Jahreswechsel, News-Events und Passwortänderungen inkl. Admin-Ansicht unter `/board/audit`.
+  - **Passwort-Ändern** für eingeloggte Nutzer unter `/me` (`POST /api/me/change-password`, optional inkl. Abmeldung anderer Sitzungen).
+  - **Supply Chain:** `.github/dependabot.yml` (npm, GitHub Actions, OpenTofu) sowie `pnpm audit --prod --audit-level=high` in CI; `/datenschutz` auf Version `2026-12-v2` (inkl. Cloudflare R2 EU & Brevo EU) aktualisiert.
+- **Manuelle Governance-Checkliste vor dem ersten Production-Deploy:** GitHub Branch Protection auf `main`, Environment Protection (`production` mit Required Reviewer), getrennte Cloudflare-API-Tokens für Staging vs. Production, Brevo-Secret `EMAIL_API_KEY` für Production, 2FA im Cloudflare- & GitHub-Account, optional später TOTP-2FA für `board`/`admin`.
 
 ### Phase 3 – Probenlager-Verwaltung
 - Eigene Tabellen (`camps`, `camp_registrations`, `camp_rides`, `camp_ride_passengers`, `camp_rooms`) verknüpft mit `members.id`.

@@ -1,8 +1,12 @@
 import { z } from 'zod';
 
 // --- Rollen & Berechtigungen ---
-// Hinweis: `choir_director` kann später ergänzt werden (News + Anwesenheit ohne Finanzen)
-export const UserRoleSchema = z.enum(['member', 'board', 'admin']);
+export const UserRoleSchema = z.enum([
+    'member',
+    'choir_director',
+    'board',
+    'admin',
+]);
 export type UserRole = z.infer<typeof UserRoleSchema>;
 
 export const MemberStatusSchema = z.enum([
@@ -102,16 +106,48 @@ export const AcceptInvitationSchema = z.object({
 });
 export type AcceptInvitation = z.infer<typeof AcceptInvitationSchema>;
 
-// --- Vorbereitet für spätere Phase: Newsfeed ---
+// --- Phase 2: Newsfeed & PDF-Anhänge ---
+export const NewsCategorySchema = z.enum([
+    'general',
+    'rehearsal',
+    'concert',
+    'event',
+]);
+export type NewsCategory = z.infer<typeof NewsCategorySchema>;
+
+export const NewsTargetAudienceSchema = z.enum([
+    'active',
+    'active_and_passive',
+    'all_with_trials',
+]);
+export type NewsTargetAudience = z.infer<typeof NewsTargetAudienceSchema>;
+
 export const CreateNewsPostSchema = z.object({
     title: z.string().min(3).max(160),
-    bodyMarkdown: z.string().min(1),
-    category: z.enum(['general', 'rehearsal', 'concert', 'event']).default('general'),
+    bodyMarkdown: z.string().min(1).max(20000),
+    category: NewsCategorySchema.default('general'),
+    pinned: z.boolean().default(false),
     sendEmail: z.boolean().default(true),
-    targetAudience: z.enum(['active', 'active_and_passive', 'all_with_trials']).default('active'),
+    targetAudience: NewsTargetAudienceSchema.default('active'),
     attachmentIds: z.array(z.string().uuid()).max(5).default([]),
 });
 export type CreateNewsPost = z.infer<typeof CreateNewsPostSchema>;
+
+export const UpdateNewsPostSchema = z.object({
+    title: z.string().min(3).max(160).optional(),
+    bodyMarkdown: z.string().min(1).max(20000).optional(),
+    category: NewsCategorySchema.optional(),
+    pinned: z.boolean().optional(),
+    attachmentIds: z.array(z.string().uuid()).max(5).optional(),
+});
+export type UpdateNewsPost = z.infer<typeof UpdateNewsPostSchema>;
+
+export const ChangeMyPasswordSchema = z.object({
+    currentPassword: z.string().min(1).max(128),
+    newPassword: z.string().min(10).max(128),
+    revokeOtherSessions: z.boolean().default(false),
+});
+export type ChangeMyPassword = z.infer<typeof ChangeMyPasswordSchema>;
 
 // --- API Response-Typen (Phase 1 Fundament) ---
 export const SessionUserSchema = z.object({

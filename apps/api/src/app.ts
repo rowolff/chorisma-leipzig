@@ -8,6 +8,7 @@ import { getAllowedOrigins } from './lib/origins.js';
 import { createAuthMiddleware } from './middleware/auth.js';
 import { createRateLimitMiddleware } from './middleware/rate-limit.js';
 import { createBoardAbsenceRoutes } from './routes/board-absences.js';
+import { createBoardAuditRoutes } from './routes/board-audit.js';
 import { createBoardBirthdayRoutes } from './routes/board-birthdays.js';
 import { createBoardDuesRoutes } from './routes/board-dues.js';
 import { createBoardInvitationRoutes } from './routes/board-invitations.js';
@@ -18,18 +19,36 @@ import { createBoardRoutes } from './routes/board.js';
 import { createDirectoryRoutes } from './routes/directory.js';
 import { createInvitationRoutes } from './routes/invitations.js';
 import { createMeRoutes } from './routes/me.js';
+import {
+    createBoardNewsRoutes,
+    createMemberNewsRoutes,
+} from './routes/news.js';
 import { createRehearsalRoutes } from './routes/rehearsals.js';
 import {
     createBoardTelemetryRoutes,
     createPublicTelemetryRoutes,
     recordAnonymizedError,
 } from './routes/telemetry.js';
+import type { EmailSenderOptions } from './lib/email.js';
 import { sanitizeRoutePath, scrubPii } from './lib/pii-scrub.js';
+import {
+    wrapR2Bucket,
+    type AttachmentStorage,
+} from './services/news-service.js';
 
-export function createApp(dbOverride?: AppDb) {
+export interface CreateAppOptions {
+    storageOverride?: AttachmentStorage;
+    emailOptions?: EmailSenderOptions;
+}
+
+export function createApp(dbOverride?: AppDb, options?: CreateAppOptions) {
     const app = new Hono<AppBindings>();
     const getDb = (c: { env: AppBindings['Bindings'] }): AppDb =>
         dbOverride ?? createDb(c.env.DB);
+    const getStorage = (c: {
+        env: AppBindings['Bindings'];
+    }): AttachmentStorage | null =>
+        options?.storageOverride ?? wrapR2Bucket(c.env.ATTACHMENTS);
 
     app.use(
         '/api/*',
@@ -148,9 +167,24 @@ export function createApp(dbOverride?: AppDb) {
     app.use('/api/rehearsals/*', requireAuth, requirePermission('rehearsal:read'));
     app.route('/api/rehearsals', createRehearsalRoutes(getDb));
 
-    app.use('/api/board', requireAuth, requirePermission('members:read_all'));
-    app.use('/api/board/*', requireAuth, requirePermission('members:read_all'));
+    app.use('/api/news', requireAuth, requirePermission('news:read'));
+    app.use('/api/news/*', requireAuth, requirePermission('news:read'));
+    app.route('/api/news', createMemberNewsRoutes(getDb, getStorage));
+
+    // Board-/Verwaltungsrouten: Basis-Auth + feingranulare RBAC je Bereich
+    // (damit `choir_director` News & Proben verwalten kann, aber keinen Zugriff auf Finanzen/Mitglieder hat)
+    app.use('/api/board', requireAuth);
+    app.use('/api/board/*', requireAuth);
+
+    app.use('/api/board/summary', requirePermission('rehearsal:manage'));
     app.route('/api/board', createBoardRoutes(getDb));
+
+    app.use('/api/board/news', requirePermission('news:manage'));
+    app.use('/api/board/news/*', requirePermission('news:manage'));
+    app.route(
+        '/api/board/news',
+        createBoardNewsRoutes(getDb, getStorage, options?.emailOptions),
+    );
 
     app.use('/api/board/invitations', requirePermission('invitations:manage'));
     app.use('/api/board/invitations/*', requirePermission('invitations:manage'));
@@ -179,6 +213,10 @@ export function createApp(dbOverride?: AppDb) {
     app.use('/api/board/birthdays', requirePermission('birthdays:manage'));
     app.use('/api/board/birthdays/*', requirePermission('birthdays:manage'));
     app.route('/api/board/birthdays', createBoardBirthdayRoutes(getDb));
+
+    app.use('/api/board/audit', requirePermission('audit:read'));
+    app.use('/api/board/audit/*', requirePermission('audit:read'));
+    app.route('/api/board/audit', createBoardAuditRoutes(getDb));
 
     app.use('/api/board/telemetry', requirePermission('admin:manage_roles'));
     app.use('/api/board/telemetry/*', requirePermission('admin:manage_roles'));

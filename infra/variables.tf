@@ -5,8 +5,8 @@ variable "cloudflare_account_id" {
 
 variable "enable_r2_attachments" {
   type        = bool
-  default     = false
-  description = "Für Phase 2 aktivieren: legt EU-R2-Buckets für Newsfeed-PDF-Anhänge an"
+  default     = true
+  description = "Phase 2: legt EU-R2-Buckets für Newsfeed-PDF-Anhänge an"
 }
 
 variable "enable_custom_domains" {

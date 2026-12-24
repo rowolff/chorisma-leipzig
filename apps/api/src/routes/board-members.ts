@@ -7,15 +7,12 @@ import {
     UpdateMemberBoardSchema,
     UpdateMemberRoleSchema,
 } from '@chorisma/shared';
-import type { BatchItem } from 'drizzle-orm/batch';
 import type { AppDb } from '../db/index.js';
-import { runAtomicBatch } from '../db/atomic.js';
 import {
     duesAssessments,
     invitations,
     members,
     memberStatusHistory,
-    session,
     user,
 } from '../db/schema.js';
 import type { AppBindings } from '../env.js';
@@ -24,6 +21,8 @@ import {
     normalizeNullable,
     todayIsoDate,
 } from '../lib/member-helpers.js';
+import { recordAuditEvent } from '../services/audit-service.js';
+import { changeMemberStatus, DomainError } from '../services/member-service.js';
 
 export function createBoardMemberRoutes(
     getDb: (c: { env: AppBindings['Bindings'] }) => AppDb,
@@ -270,6 +269,13 @@ export function createBoardMemberRoutes(
         if (d.notes !== undefined) updates.notes = normalizeNullable(d.notes);
 
         await db.update(members).set(updates).where(eq(members.id, id));
+        await recordAuditEvent(db, {
+            actor: c.get('user'),
+            action: 'member.updated',
+            targetType: 'member',
+            targetId: id,
+            summary: `Stammdaten von Mitglied ${id.slice(0, 8)} bearbeitet`,
+        });
         return c.json({ ok: true });
     });
 
@@ -293,87 +299,20 @@ export function createBoardMemberRoutes(
             );
         }
 
-        const [existing] = await db
-            .select()
-            .from(members)
-            .where(eq(members.id, id))
-            .limit(1);
-
-        if (!existing) {
-            return c.json({ error: 'Mitglied nicht gefunden.' }, 404);
-        }
-
-        const now = new Date();
-        const effectiveDate = parsed.data.effectiveDate ?? todayIsoDate(now);
-        const toStatus = parsed.data.toStatus;
-
-        const updates: Partial<typeof members.$inferInsert> = {
-            status: toStatus,
-            updatedAt: now,
-        };
-
-        if (toStatus === 'left') {
-            updates.leftAt = effectiveDate;
-        } else if (existing.status === 'left') {
-            updates.leftAt = null;
-        }
-
-        if (toStatus === 'active' && !existing.memberNumber) {
-            updates.memberNumber = await getNextMemberNumber(db);
-            updates.joinedAt = existing.joinedAt ?? effectiveDate;
-        }
-
-        // Verknüpften Benutzer vorab prüfen, damit alle Änderungen atomar in einem Batch laufen
-        const [linkedUser] = await db
-            .select({ id: user.id })
-            .from(user)
-            .where(eq(user.memberId, id))
-            .limit(1);
-
-        const statements: [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]] = [
-            db.update(members).set(updates).where(eq(members.id, id)),
-            db.insert(memberStatusHistory).values({
-                id: crypto.randomUUID(),
-                memberId: id,
-                fromStatus: existing.status,
-                toStatus,
-                effectiveDate,
-                reason: normalizeNullable(parsed.data.reason),
-                changedByUserId: currentUser?.id ?? null,
-                createdAt: now,
-            }),
-        ];
-
-        if (linkedUser) {
-            if (toStatus === 'left') {
-                statements.push(
-                    db
-                        .update(user)
-                        .set({
-                            banned: true,
-                            banReason: `Austritt zum ${effectiveDate}`,
-                            updatedAt: now,
-                        })
-                        .where(eq(user.id, linkedUser.id)),
-                    db.delete(session).where(eq(session.userId, linkedUser.id)),
-                );
-            } else if (existing.status === 'left') {
-                statements.push(
-                    db
-                        .update(user)
-                        .set({
-                            banned: false,
-                            banReason: null,
-                            updatedAt: now,
-                        })
-                        .where(eq(user.id, linkedUser.id)),
-                );
+        try {
+            const result = await changeMemberStatus(
+                db,
+                currentUser,
+                id,
+                parsed.data,
+            );
+            return c.json({ ok: true, ...result });
+        } catch (err) {
+            if (err instanceof DomainError) {
+                return c.json({ error: err.message }, err.status);
             }
+            throw err;
         }
-
-        await runAtomicBatch(db, statements);
-
-        return c.json({ ok: true, status: toStatus, effectiveDate });
     });
 
     router.patch('/:id/role', async (c) => {
@@ -394,7 +333,7 @@ export function createBoardMemberRoutes(
         }
 
         const [linkedUser] = await db
-            .select({ id: user.id })
+            .select({ id: user.id, role: user.role })
             .from(user)
             .where(eq(user.memberId, memberId))
             .limit(1);
@@ -416,6 +355,14 @@ export function createBoardMemberRoutes(
             .update(user)
             .set({ role: parsed.data.role, updatedAt: new Date() })
             .where(eq(user.id, linkedUser.id));
+
+        await recordAuditEvent(db, {
+            actor: currentUser,
+            action: 'member.role_changed',
+            targetType: 'user',
+            targetId: linkedUser.id,
+            summary: `Rolle geändert: ${linkedUser.role} -> ${parsed.data.role} (Mitglied ${memberId.slice(0, 8)})`,
+        });
 
         return c.json({ ok: true, role: parsed.data.role });
     });

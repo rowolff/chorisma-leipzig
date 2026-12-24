@@ -22,6 +22,10 @@ database_name = "chorisma-db-local"
 database_id = "00000000-0000-0000-0000-000000000000"
 migrations_dir = "drizzle"
 
+[[r2_buckets]]
+binding = "ATTACHMENTS"
+bucket_name = "chorisma-attachments-local"
+
 # --- STAGING (nur Fantasiedaten!) ---
 [env.staging]
 name = "chorisma-api-staging"
@@ -42,6 +46,10 @@ database_name = "chorisma-db-staging"
 database_id = "<STAGING_D1_ID_EINTRAGEN>"
 migrations_dir = "drizzle"
 
+[[env.staging.r2_buckets]]
+binding = "ATTACHMENTS"
+bucket_name = "chorisma-attachments-staging"
+
 # --- PRODUCTION (echte Vereinsdaten, Seed hart deaktiviert) ---
 [env.production]
 name = "chorisma-api-prod"
@@ -61,7 +69,7 @@ database_name = "chorisma-db-prod"
 database_id = "<PROD_D1_ID_EINTRAGEN>"
 migrations_dir = "drizzle"
 
-# Spätere Phase (Newsfeed mit PDF-Anhängen):
-# [[env.production.r2_buckets]]
-# binding = "ATTACHMENTS"
-# bucket_name = "chorisma-attachments-prod"
+# Phase 2: Newsfeed mit PDF-Anhängen (EU-R2-Bucket, Auslieferung nur für eingeloggte Nutzer)
+[[env.production.r2_buckets]]
+binding = "ATTACHMENTS"
+bucket_name = "chorisma-attachments-prod"

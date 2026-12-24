@@ -6,11 +6,8 @@ import {
     PromoteTrialSchema,
     UpdateTrialSchema,
 } from '@chorisma/shared';
-import type { BatchItem } from 'drizzle-orm/batch';
 import type { AppDb } from '../db/index.js';
-import { runAtomicBatch } from '../db/atomic.js';
 import {
-    duesAssessments,
     members,
     memberStatusHistory,
     rehearsalAttendance,
@@ -18,13 +15,10 @@ import {
 } from '../db/schema.js';
 import type { AppBindings } from '../env.js';
 import {
-    computeAmountDueCents,
-    createInvitationForMember,
-    ensureDuesSettingsForYear,
-    getNextMemberNumber,
     normalizeNullable,
     todayIsoDate,
 } from '../lib/member-helpers.js';
+import { DomainError, promoteTrialMember } from '../services/member-service.js';
 
 export function createBoardTrialRoutes(
     getDb: (c: { env: AppBindings['Bindings'] }) => AppDb,
@@ -243,120 +237,21 @@ export function createBoardTrialRoutes(
             );
         }
 
-        const [trial] = await db
-            .select()
-            .from(members)
-            .where(eq(members.id, id))
-            .limit(1);
-
-        if (!trial) {
-            return c.json({ error: 'Schnupperer nicht gefunden.' }, 404);
-        }
-        if (
-            trial.status !== 'trial' &&
-            trial.status !== 'trial_form_open' &&
-            trial.status !== 'trial_declined'
-        ) {
-            return c.json(
-                { error: 'Diese Person ist bereits reguläres Mitglied.' },
-                400,
+        try {
+            const result = await promoteTrialMember(
+                db,
+                c.env,
+                currentUser,
+                id,
+                parsed.data,
             );
+            return c.json({ ok: true, ...result });
+        } catch (err) {
+            if (err instanceof DomainError) {
+                return c.json({ error: err.message }, err.status);
+            }
+            throw err;
         }
-
-        const now = new Date();
-        const joinedAt = parsed.data.joinedAt ?? todayIsoDate(now);
-        const targetYear = parsed.data.year ?? Number.parseInt(joinedAt.slice(0, 4), 10);
-        const memberNumber = trial.memberNumber ?? (await getNextMemberNumber(db));
-
-        // Beitragssatz für das Zieljahr sicherstellen & bestehende Sollstellung prüfen
-        const settings = await ensureDuesSettingsForYear(db, targetYear);
-        const amountDueCents = computeAmountDueCents(
-            'active',
-            parsed.data.tariff,
-            settings,
-        );
-
-        const [existingAssessment] = await db
-            .select({ id: duesAssessments.id })
-            .from(duesAssessments)
-            .where(
-                and(
-                    eq(duesAssessments.memberId, id),
-                    eq(duesAssessments.year, targetYear),
-                ),
-            )
-            .limit(1);
-
-        const statements: [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]] = [
-            db
-                .update(members)
-                .set({
-                    memberNumber,
-                    status: 'active',
-                    joinedAt,
-                    voiceGroup:
-                        parsed.data.voiceGroup !== undefined
-                            ? parsed.data.voiceGroup
-                            : trial.voiceGroup,
-                    tariff: parsed.data.tariff,
-                    paymentInterval: parsed.data.paymentInterval,
-                    updatedAt: now,
-                })
-                .where(eq(members.id, id)),
-            db.insert(memberStatusHistory).values({
-                id: crypto.randomUUID(),
-                memberId: id,
-                fromStatus: trial.status,
-                toStatus: 'active',
-                effectiveDate: joinedAt,
-                reason: `Vollaufnahme (${memberNumber})`,
-                changedByUserId: currentUser.id,
-                createdAt: now,
-            }),
-        ];
-
-        if (!existingAssessment) {
-            statements.push(
-                db.insert(duesAssessments).values({
-                    id: crypto.randomUUID(),
-                    memberId: id,
-                    year: targetYear,
-                    tariff: parsed.data.tariff,
-                    amountDueCents,
-                    notes: `Aufnahme ${joinedAt}`,
-                    createdAt: now,
-                    updatedAt: now,
-                }),
-            );
-        }
-
-        await runAtomicBatch(db, statements);
-
-        let invitation: { id: string; inviteUrl: string; expiresAt: number } | null =
-            null;
-        if (parsed.data.createInvite && trial.email) {
-            const created = await createInvitationForMember(db, c.env, {
-                memberId: id,
-                email: trial.email,
-                firstName: trial.firstName,
-                role: parsed.data.inviteRole,
-                invitedByUserId: currentUser.id,
-            });
-            invitation = {
-                id: created.id,
-                inviteUrl: created.inviteUrl,
-                expiresAt: created.expiresAt,
-            };
-        }
-
-        return c.json({
-            ok: true,
-            memberId: id,
-            memberNumber,
-            year: targetYear,
-            amountDueCents,
-            invitation,
-        });
     });
 
     return router;

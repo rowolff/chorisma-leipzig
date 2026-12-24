@@ -2,11 +2,14 @@ import { Hono } from 'hono';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import {
     AcceptPrivacyPolicySchema,
+    ChangeMyPasswordSchema,
     UpdateMyProfileSchema,
 } from '@chorisma/shared';
 import type { AppDb } from '../db/index.js';
 import { duesAssessments, duesPayments, members, user } from '../db/schema.js';
 import type { AppBindings } from '../env.js';
+import { createAuth } from '../lib/auth.js';
+import { recordAuditEvent } from '../services/audit-service.js';
 
 export function createMeRoutes(
     getDb: (c: { env: AppBindings['Bindings'] }) => AppDb,
@@ -165,6 +168,62 @@ export function createMeRoutes(
             .update(members)
             .set(updates)
             .where(eq(members.id, currentUser.memberId));
+
+        return c.json({ ok: true });
+    });
+
+    router.post('/change-password', async (c) => {
+        const db = getDb(c);
+        const currentUser = c.get('user');
+        if (!currentUser) {
+            return c.json({ error: 'Nicht angemeldet.' }, 401);
+        }
+
+        const body = await c.req.json().catch(() => null);
+        const parsed = ChangeMyPasswordSchema.safeParse(body);
+        if (!parsed.success) {
+            return c.json(
+                {
+                    error: 'Bitte aktuelles Passwort und ein neues Passwort (mind. 10 Zeichen) angeben.',
+                    details: parsed.error.flatten(),
+                },
+                400,
+            );
+        }
+
+        if (parsed.data.currentPassword === parsed.data.newPassword) {
+            return c.json(
+                { error: 'Das neue Passwort muss sich vom aktuellen Passwort unterscheiden.' },
+                400,
+            );
+        }
+
+        const auth = createAuth(c.env, db);
+        try {
+            await auth.api.changePassword({
+                headers: c.req.raw.headers,
+                body: {
+                    currentPassword: parsed.data.currentPassword,
+                    newPassword: parsed.data.newPassword,
+                    revokeOtherSessions: parsed.data.revokeOtherSessions,
+                },
+            });
+        } catch {
+            return c.json(
+                { error: 'Das aktuelle Passwort stimmt nicht.' },
+                400,
+            );
+        }
+
+        await recordAuditEvent(db, {
+            actor: currentUser,
+            action: 'auth.password_changed',
+            targetType: 'user',
+            targetId: currentUser.id,
+            summary: parsed.data.revokeOtherSessions
+                ? 'Eigenes Passwort geändert (andere Sitzungen abgemeldet)'
+                : 'Eigenes Passwort geändert',
+        });
 
         return c.json({ ok: true });
     });

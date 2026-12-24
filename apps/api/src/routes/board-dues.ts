@@ -14,6 +14,7 @@ import {
 } from '../db/schema.js';
 import type { AppBindings } from '../env.js';
 import { computeAmountDueCents, normalizeNullable } from '../lib/member-helpers.js';
+import { recordAuditEvent } from '../services/audit-service.js';
 
 export function createBoardDuesRoutes(
     getDb: (c: { env: AppBindings['Bindings'] }) => AppDb,
@@ -183,6 +184,14 @@ export function createBoardDuesRoutes(
             });
         }
 
+        await recordAuditEvent(db, {
+            actor: c.get('user'),
+            action: 'dues.settings_updated',
+            targetType: 'dues_settings',
+            targetId: String(year),
+            summary: `Beitragssätze ${year} gespeichert (${parsed.data.fullAmountCents}/${parsed.data.reducedAmountCents}/${parsed.data.passiveAmountCents} Cent)`,
+        });
+
         return c.json({ ok: true, year });
     });
 
@@ -225,6 +234,14 @@ export function createBoardDuesRoutes(
             createdAt: new Date(),
         });
 
+        await recordAuditEvent(db, {
+            actor: currentUser,
+            action: 'dues.payment_recorded',
+            targetType: 'dues_payment',
+            targetId: id,
+            summary: `Beitragszahlung ${parsed.data.amountCents} Cent (${assessment.year}) für Mitglied ${assessment.memberId.slice(0, 8)} verbucht`,
+        });
+
         return c.json({ ok: true, id }, 201);
     });
 
@@ -233,7 +250,11 @@ export function createBoardDuesRoutes(
         const id = c.req.param('id');
 
         const [existing] = await db
-            .select({ id: duesPayments.id })
+            .select({
+                id: duesPayments.id,
+                amountCents: duesPayments.amountCents,
+                year: duesPayments.year,
+            })
             .from(duesPayments)
             .where(eq(duesPayments.id, id))
             .limit(1);
@@ -242,6 +263,13 @@ export function createBoardDuesRoutes(
         }
 
         await db.delete(duesPayments).where(eq(duesPayments.id, id));
+        await recordAuditEvent(db, {
+            actor: c.get('user'),
+            action: 'dues.payment_deleted',
+            targetType: 'dues_payment',
+            targetId: id,
+            summary: `Beitragszahlung ${existing.amountCents} Cent (${existing.year}) storniert`,
+        });
         return c.json({ ok: true });
     });
 
@@ -339,6 +367,14 @@ export function createBoardDuesRoutes(
             });
             createdCount += 1;
         }
+
+        await recordAuditEvent(db, {
+            actor: c.get('user'),
+            action: 'dues.rollover',
+            targetType: 'dues_settings',
+            targetId: String(targetYear),
+            summary: `Jahreswechsel ${targetYear} ausgeführt (${createdCount} neu angelegt, ${eligibleMembers.length - createdCount} übersprungen)`,
+        });
 
         return c.json(
             {

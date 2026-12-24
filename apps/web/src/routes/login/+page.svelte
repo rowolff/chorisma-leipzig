@@ -137,6 +137,13 @@
 					</button>
 					<button
 						type="button"
+						onclick={() => fillDemoAccount('chorleitung@example.test')}
+						class="min-h-[36px] px-2.5 text-xs border border-[var(--color-border-strong)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] cursor-pointer"
+					>
+						Chorleitung
+					</button>
+					<button
+						type="button"
 						onclick={() => fillDemoAccount('mitglied@example.test')}
 						class="min-h-[36px] px-2.5 text-xs border border-[var(--color-border-strong)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] cursor-pointer"
 					>

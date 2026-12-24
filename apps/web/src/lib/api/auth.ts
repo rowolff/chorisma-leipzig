@@ -88,3 +88,18 @@ export async function updateMyProfile(
 		body: JSON.stringify(data),
 	});
 }
+
+export async function changeMyPassword(payload: {
+	currentPassword: string;
+	newPassword: string;
+	revokeOtherSessions?: boolean;
+}): Promise<{ ok: boolean }> {
+	return apiFetch<{ ok: boolean }>('/api/me/change-password', {
+		method: 'POST',
+		body: JSON.stringify({
+			currentPassword: payload.currentPassword,
+			newPassword: payload.newPassword,
+			revokeOtherSessions: Boolean(payload.revokeOtherSessions),
+		}),
+	});
+}

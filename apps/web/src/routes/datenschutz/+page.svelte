@@ -130,14 +130,34 @@
 		</section>
 
 		<section class="space-y-2">
-			<h2 class="text-lg font-bold">6. Hosting &amp; Auftragsverarbeitung</h2>
-			<p>
-				Die Anwendung (Web-Oberfläche, API und Datenbank) wird auf der Infrastruktur von
-				<strong>Cloudflare</strong> (Cloudflare, Inc. / Cloudflare Germany GmbH) im Rahmen eines
-				Auftragsverarbeitungsvertrags (AVV gemäß Art. 28 DSGVO) betrieben. Für etwaige
-				Übermittlungen in Drittländer bestehen geeignete Garantien gemäß Art. 44 ff. DSGVO
-				(EU-US Data Privacy Framework und Standardvertragsklauseln).
-			</p>
+			<h2 class="text-lg font-bold">6. Hosting, Dateispeicher &amp; E-Mail-Versand (Auftragsverarbeitung)</h2>
+			<ul class="list-disc pl-5 space-y-1.5 text-[var(--color-ink-muted)]">
+				<li>
+					<strong class="text-[var(--color-ink)]">Hosting, Datenbank &amp; PDF-Speicher (Cloudflare):</strong>
+					Die Anwendung (Web-Oberfläche, API, Datenbank D1 sowie Objektspeicher R2 in EU-Jurisdiktion
+					für ausschließlich nach Login abrufbare Newsfeed-PDFs) wird auf der Infrastruktur von
+					<strong>Cloudflare</strong> (Cloudflare, Inc. / Cloudflare Germany GmbH) im Rahmen eines
+					Auftragsverarbeitungsvertrags (AVV gemäß Art. 28 DSGVO) betrieben. Für etwaige
+					Übermittlungen in Drittländer bestehen geeignete Garantien gemäß Art. 44 ff. DSGVO
+					(EU-US Data Privacy Framework und Standardvertragsklauseln).
+				</li>
+				<li>
+					<strong class="text-[var(--color-ink)]">E-Mail-Versand (Brevo / EU):</strong>
+					Für persönliche Einladungslinks, Passwort-Zurücksetzen-Mails sowie optionale
+					Newsfeed-Benachrichtigungen nutzen wir im Produktivbetrieb den europäischen Anbieter
+					<strong>Brevo (Sendinblue SAS, Paris, Frankreich)</strong> auf Grundlage eines AVV nach
+					Art. 28 DSGVO. Newsfeed-E-Mails werden stets als datenschutzfreundliche Einzel-E-Mails
+					(ohne offene Empfängerlisten/BCC) zugestellt; Antworten gehen an
+					<a href="mailto:{IMPRINT_INFO.email}">{IMPRINT_INFO.email}</a>.
+				</li>
+				<li>
+					<strong class="text-[var(--color-ink)]">Sicherheits-Protokollierung (Audit-Log):</strong>
+					Administrativ relevante Änderungen (z. B. Rollenwechsel, Einladungen, Statuswechsel,
+					Beitragsbuchungen, Passwortänderungen) werden aus Sicherheitsgründen (Art. 6 Abs. 1 lit. f
+					DSGVO) revisionssicher ohne Passwörter oder Zugangstokens protokolliert und sind
+					ausschließlich für Administratoren einsehbar.
+				</li>
+			</ul>
 		</section>
 
 		<section class="space-y-2">

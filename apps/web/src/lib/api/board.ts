@@ -29,6 +29,7 @@ export interface BoardSummary {
 		trials: number;
 	};
 	scheduledRehearsals: number;
+	newsPosts: number;
 }
 
 export interface BoardRehearsalListItem {

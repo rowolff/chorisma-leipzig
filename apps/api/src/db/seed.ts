@@ -8,6 +8,7 @@ import type { MemberStatus, Tariff, UserRole, VoiceGroup } from '@chorisma/share
 import {
     account,
     appErrorLogs,
+    auditLogs,
     birthdayGifts,
     duesAssessments,
     duesPayments,
@@ -15,6 +16,8 @@ import {
     invitations,
     members,
     memberStatusHistory,
+    newsAttachments,
+    newsPosts,
     rateLimitBuckets,
     rehearsalAttendance,
     rehearsals,
@@ -579,6 +582,7 @@ const FANTASY_MEMBERS: SeedMemberSpec[] = [
         joinedAt: '2016-09-01',
         scarfIssued: false,
         folderIssued: true,
+        accountRole: 'choir_director',
     },
     {
         id: deterministicUuid(23),
@@ -715,6 +719,9 @@ export async function seedDatabase(
     // 1. Bestehende Testdaten in FK-sicherer Reihenfolge leeren
     db.delete(rateLimitBuckets).run();
     db.delete(appErrorLogs).run();
+    db.delete(auditLogs).run();
+    db.delete(newsAttachments).run();
+    db.delete(newsPosts).run();
     db.delete(birthdayGifts).run();
     db.delete(duesPayments).run();
     db.delete(duesAssessments).run();
@@ -1075,6 +1082,88 @@ export async function seedDatabase(
         ])
         .run();
 
+    // 8. Beispiel-Newsfeed-Beiträge (Phase 2)
+    db.insert(newsPosts)
+        .values([
+            {
+                id: deterministicUuid(801),
+                title: 'Willkommen im neuen CHORisma-Newsfeed!',
+                contentMarkdown: [
+                    'Liebe Chormitglieder,',
+                    '',
+                    'ab sofort findet ihr alle wichtigen **Probeninfos, Konzertprogramme und Vereins-News** direkt hier auf der Startseite.',
+                    '',
+                    '### Was ist neu?',
+                    '- **Alles an einem Ort:** Wichtige Ankündigungen erscheinen oben angepinnt.',
+                    '- **PDF-Anhänge:** Konzertprogramme, Abläufe und Notenblätter lassen sich direkt geschützt in der App öffnen.',
+                    '- **Direkte Abmeldung:** Euer Proben-Status und Beitragsstand bleiben weiterhin direkt im Blick.',
+                    '',
+                    'Bei Fragen antwortet wie gewohnt per E-Mail an den Vorstand (`chorisma2000@gmail.com`).',
+                ].join('\n'),
+                category: 'general',
+                pinned: true,
+                authorUserId: 'user-board',
+                authorName: 'Henrik Notenblatt',
+                publishedAt: new Date(now.getTime() - 1000 * 60 * 60 * 6),
+                createdAt: now,
+                updatedAt: now,
+            },
+            {
+                id: deterministicUuid(802),
+                title: 'Probenfokus am Donnerstag: Sommerkonzert-Repertoire',
+                contentMarkdown: [
+                    'Hallo zusammen,',
+                    '',
+                    'am kommenden Donnerstag arbeiten wir intensiv an den Übergängen im zweiten Konzertteil:',
+                    '',
+                    '1. Einsingen & Atemstütze (19:00 Uhr pünktlich)',
+                    '2. Durchlauf *A-cappella-Set* (Stimmen bitte vorher noch einmal anhören)',
+                    '3. Feinschliff Dynamik in den Takten 42–68',
+                    '',
+                    'Bitte vergesst Bleistift und Wasserflasche nicht!',
+                ].join('\n'),
+                category: 'rehearsal',
+                pinned: false,
+                authorUserId: 'user-choir_director',
+                authorName: 'Kerstin Taktstock',
+                publishedAt: new Date(now.getTime() - 1000 * 60 * 60 * 24 * 2),
+                createdAt: now,
+                updatedAt: now,
+            },
+            {
+                id: deterministicUuid(803),
+                title: 'Save the Date: Sommerkonzert & anschließendes Beisammensein',
+                contentMarkdown: [
+                    'Unser nächstes großes Konzert steht vor der Tür! Der genaue Ablaufplan für Einsingen, Stellprobe und Einlass wird in Kürze als PDF hier angehängt.',
+                    '',
+                    '> Tipp: Gebt Freunden und Familie gerne schon den Termin weiter.',
+                ].join('\n'),
+                category: 'concert',
+                pinned: false,
+                authorUserId: 'user-admin',
+                authorName: 'Clara Klangwerk',
+                publishedAt: new Date(now.getTime() - 1000 * 60 * 60 * 24 * 5),
+                createdAt: now,
+                updatedAt: now,
+            },
+        ])
+        .run();
+
+    // 9. Initialer Audit-Log-Eintrag (Beispiel)
+    db.insert(auditLogs)
+        .values({
+            id: deterministicUuid(850),
+            actorUserId: adminUserId,
+            actorEmail: 'admin@example.test',
+            actorRole: 'admin',
+            action: 'system.seed_initialized',
+            targetType: 'system',
+            targetId: null,
+            summary: 'Fantasiedaten-Seed für lokale/staging Umgebung initialisiert',
+            createdAt: now,
+        })
+        .run();
+
     return {
         membersCount: FANTASY_MEMBERS.filter((m) => m.memberNumber !== null)
             .length,
@@ -1153,9 +1242,10 @@ async function runCli(): Promise<void> {
         console.log(`  Schnupperer  : ${result.trialsCount}`);
         console.log(`  Proben       : ${result.rehearsalsCount} (Donnerstagsproben)`);
         console.log(`  Login-Konten : ${result.usersCount} (Passwort: ${result.demoPassword})`);
-        console.log('    - admin@example.test     (admin)');
-        console.log('    - vorstand@example.test  (board)');
-        console.log('    - mitglied@example.test  (member)');
+        console.log('    - admin@example.test        (admin)');
+        console.log('    - vorstand@example.test     (board)');
+        console.log('    - chorleitung@example.test  (choir_director)');
+        console.log('    - mitglied@example.test     (member)');
         console.log(`  Test-Invite  : /invite?token=${result.sampleInviteToken}`);
     } finally {
         sqlite.close();

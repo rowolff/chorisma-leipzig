@@ -5,7 +5,7 @@
 	import { page } from '$app/state';
 	import {
 		CURRENT_PRIVACY_POLICY_VERSION,
-		isBoardOrAdmin,
+		hasManagementAccess,
 		ROLE_LABELS,
 	} from '@chorisma/shared';
 	import { acceptPrivacyPolicy } from '$lib/api/auth';
@@ -35,7 +35,10 @@
 		LEGAL_ROUTES.some((route) => currentPath.startsWith(route)),
 	);
 	const showBoardNav = $derived(
-		sessionStore.user ? isBoardOrAdmin(sessionStore.user.role) : false,
+		sessionStore.user ? hasManagementAccess(sessionStore.user.role) : false,
+	);
+	const boardNavLabel = $derived(
+		sessionStore.user?.role === 'choir_director' ? 'Chorleitung' : 'Vorstand',
 	);
 	const logoAccentColor = $derived.by(() => {
 		if (currentPath.startsWith('/directory')) return 'var(--chorisma-amber)';
@@ -196,7 +199,7 @@
 								? 'bg-[var(--chorisma-purple)] text-white'
 								: 'text-[var(--color-ink)] hover:bg-[var(--color-surface)]'}"
 						>
-							Vorstand
+							{boardNavLabel}
 						</a>
 					{/if}
 				</nav>
@@ -301,7 +304,7 @@
 							? 'text-[var(--color-primary)] border-t-2 border-[var(--chorisma-purple)] font-semibold'
 							: 'text-[var(--color-ink-muted)]'}"
 					>
-						Vorstand
+						{boardNavLabel}
 					</a>
 				{/if}
 			</div>

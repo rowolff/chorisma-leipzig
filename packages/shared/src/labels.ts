@@ -1,10 +1,25 @@
 import type {
     MemberStatus,
+    NewsCategory,
+    NewsTargetAudience,
     PaymentInterval,
     RehearsalStatus,
     RsvpStatus,
     Tariff,
 } from './schemas.js';
+
+export const NEWS_CATEGORY_LABELS: Record<NewsCategory, string> = {
+    general: 'Allgemein',
+    rehearsal: 'Probe',
+    concert: 'Konzert',
+    event: 'Termin / Event',
+};
+
+export const NEWS_AUDIENCE_LABELS: Record<NewsTargetAudience, string> = {
+    active: 'Aktive Mitglieder',
+    active_and_passive: 'Aktive & Passive',
+    all_with_trials: 'Alle inkl. Schnupperer',
+};
 
 export const MEMBER_STATUS_LABELS: Record<MemberStatus, string> = {
     trial: 'Schnupperer',

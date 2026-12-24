@@ -38,3 +38,7 @@ jobs:
 
       - name: Produktions-Build prüfen
         run: pnpm build
+
+      - name: Dependency-Sicherheitsprüfung (High/Critical, Prod-Deps)
+        continue-on-error: true
+        run: pnpm audit --prod --audit-level=high
