@@ -27,7 +27,7 @@
     "better-sqlite3": "^13.2.0",
     "drizzle-kit": "^0.31.4",
     "tsx": "^4.19.4",
-    "typescript": "^5.8.3",
+    "typescript": "^7.1.2",
     "vitest": "^4.1.0",
     "wrangler": "^4.177.0"
   }
