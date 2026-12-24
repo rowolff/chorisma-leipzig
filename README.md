@@ -36,4 +36,7 @@ Voraussetzung: Node.js `v26.15.1` (siehe `.nvmrc`) und `pnpm`.
 
 ## Cloudflare Infrastruktur (IaC) & CI/CD
 - Deklaratives **OpenTofu / Terraform**-Setup für Cloudflare D1 (EU-Jurisdiktion), Cloudflare Pages und vorbereitete R2-Buckets liegt unter [`infra/`](./infra/README.md).
-- Automatisierte Workflows für CI, Staging-Deploy und Production-Deploy liegen unter `.github/workflows/`.
+- Automatisierte Workflows für CI, Infra (OpenTofu), Staging-Deploy, Staging-Seed, Staging-Destroy und Production-Deploy liegen unter `.github/workflows/`.
+
+## Architektur & Sicherheit
+- Systemdiagramme (Mermaid), Domain-Driven-Design-Bewertung und SOC-2-Sicherheitsanalyse: [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md).
