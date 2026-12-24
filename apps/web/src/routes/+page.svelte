@@ -1,5 +1,6 @@
 <script lang="ts">
 	import {
+		CHOIR_RESOURCES,
 		formatCentsEur,
 		formatIsoDateDe,
 		getPaymentDueDateInfo,
@@ -151,20 +152,32 @@
 
 {#if sessionStore.user}
 	<div class="space-y-6">
-		<section class="border-l-4 border-[var(--chorisma-steel)] pl-4 py-1">
-			<h1 class="text-2xl md:text-3xl font-bold tracking-tight">
-				Hallo {member?.nameTag || member?.firstName || sessionStore.user.name}!
-			</h1>
-			<p class="text-sm text-[var(--color-ink-muted)] mt-1">
-				{#if member?.voiceGroup}
-					Stimmgruppe: <strong class="text-[var(--color-ink)]">{member.voiceGroup}</strong>
-					{#if member.memberNumber}
-						· Mitglieds-Nr. {member.memberNumber}
+		<section class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-l-4 border-[var(--chorisma-steel)] pl-4 py-1">
+			<div>
+				<h1 class="text-2xl md:text-3xl font-bold tracking-tight">
+					Hallo {member?.nameTag || member?.firstName || sessionStore.user.name}!
+				</h1>
+				<p class="text-sm text-[var(--color-ink-muted)] mt-1">
+					{#if member?.voiceGroup}
+						Stimmgruppe: <strong class="text-[var(--color-ink)]">{member.voiceGroup}</strong>
+						{#if member.memberNumber}
+							· Mitglieds-Nr. {member.memberNumber}
+						{/if}
+					{:else}
+						Willkommen in der CHORisma-Vereins-App.
 					{/if}
-				{:else}
-					Willkommen in der CHORisma-Vereins-App.
-				{/if}
-			</p>
+				</p>
+			</div>
+
+			<a
+				href={CHOIR_RESOURCES.sheetMusicAndLearningFiles.url}
+				target="_blank"
+				rel="noopener noreferrer"
+				class="min-h-[46px] px-4 inline-flex items-center justify-center gap-2 bg-[var(--chorisma-steel)] hover:bg-[var(--color-primary-hover)] text-white text-sm font-semibold no-underline shrink-0 transition-colors"
+			>
+				<span>{CHOIR_RESOURCES.sheetMusicAndLearningFiles.label}</span>
+				<span aria-hidden="true">↗</span>
+			</a>
 		</section>
 
 		<div class="grid gap-5 md:grid-cols-2">

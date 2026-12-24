@@ -386,7 +386,8 @@
 						</div>
 						<p class="text-[var(--color-ink-muted)]">
 							Datenschutzfreundlicher <strong>Einzelversand</strong> (kein BCC).
-							Antworten gehen automatisch an <code>chorisma2000@gmail.com</code>.
+							Antworten gehen automatisch an <code>chorisma2000@gmail.com</code>;
+							der Link <em>„Noten &amp; Learning-Files“</em> wird automatisch als Signatur angehängt.
 						</p>
 					</div>
 				{/if}

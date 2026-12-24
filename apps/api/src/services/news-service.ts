@@ -6,7 +6,7 @@ import type {
     NewsTargetAudience,
     UpdateNewsPost,
 } from '@chorisma/shared';
-import { NEWS_CATEGORY_LABELS } from '@chorisma/shared';
+import { CHOIR_RESOURCES, NEWS_CATEGORY_LABELS } from '@chorisma/shared';
 import type { AppDb } from '../db/index.js';
 import { runAtomicBatch } from '../db/atomic.js';
 import { members, newsAttachments, newsPosts } from '../db/schema.js';
@@ -417,6 +417,9 @@ export async function publishNewsPost(
                                 '',
                                 'Herzliche Grüße',
                                 `${actor.name} · CHORisma Leipzig e.V.`,
+                                '',
+                                '--',
+                                `${CHOIR_RESOURCES.sheetMusicAndLearningFiles.label}: ${CHOIR_RESOURCES.sheetMusicAndLearningFiles.url}`,
                             ]
                                 .filter((line) => line !== undefined)
                                 .join('\n'),

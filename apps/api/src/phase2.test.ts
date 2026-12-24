@@ -361,6 +361,10 @@ describe('Phase 2 API – Chorleitung-RBAC, Newsfeed, R2-PDFs, Audit-Log & Passw
             expect((payload.to as unknown[]).length).toBe(1);
             expect(payload.bcc).toBeUndefined();
             expect(payload.replyTo).toEqual({ email: 'chorisma2000@gmail.com' });
+            expect(String(payload.textContent)).toContain('Noten & Learning-Files');
+            expect(String(payload.textContent)).toContain(
+                'https://e.pcloud.link/publink/show?code=kZLXDtZdpejKLiCMAbvTb833Hwzcpmmmy3y',
+            );
         }
 
         // 4. Unauthentifizierter PDF-Abruf wird mit 401 geblockt
