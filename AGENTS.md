@@ -68,9 +68,10 @@ Die Anwendung löst die bisherige Google-Sheets-Mitgliederverwaltung ab und wird
    - **Geburtstagsliste (`/board/birthdays`):** Chronologische Übersicht mit Schokoladenwunsch, Checkboxen (besorgt / überreicht) und Filter-Toggle zum Ausblenden bereits überreichter Einträge.
 
 ### Phase 2 – Newsfeed (Startseite `/` nach Login)
-- Vorstand & Chorleitung erstellen News-Beiträge (Konzertprogramme, Probeninfos, Events) in Markdown inkl. **PDF-Anhängen** (gespeichert in Cloudflare R2, Auslieferung nur für eingeloggte Nutzer).
+- Vorstand & Chorleitung erstellen News-Beiträge (Konzertprogramme, Probeninfos, Events) in Markdown inkl. **PDF-Anhängen** (gespeichert in Cloudflare R2, EU-Jurisdiktion, Auslieferung nur für eingeloggte Nutzer).
 - Newsfeed ersetzt den Platzhalter auf `/` als primäre Startseite nach dem Login.
-- Beim Veröffentlichen optionaler **automatischer E-Mail-Versand** an gewählte Zielgruppe (einzelne Mails statt BCC, `From: news@chorisma-leipzig.de`, **`Reply-To: chorisma2000@gmail.com`**) inkl. Link zum Beitrag / PDF-Anhang. Versand asynchron (z. B. über Cloudflare Queues / Batch-API).
+- Beim Veröffentlichen optionaler **automatischer E-Mail-Versand** an gewählte Zielgruppe (einzelne Mails statt BCC, `From: news@chorisma-leipzig.de`, **`Reply-To: chorisma2000@gmail.com`**) inkl. Link zum Beitrag / PDF-Anhang.
+- **Vorgemerkter E-Mail-Provider für `EMAIL_MODE = "live"` (Passwort-Reset, Invites & Newsfeed):** **Brevo** (EU-Anbieter, 300 Mails/Tag kostenlos, direkte HTTP-REST-API aus Cloudflare Workers via `EMAIL_API_KEY` Secret). Versand größerer Newsfeed-Batches asynchron.
 
 ### Phase 3 – Probenlager-Verwaltung
 - Eigene Tabellen (`camps`, `camp_registrations`, `camp_rides`, `camp_ride_passengers`, `camp_rooms`) verknüpft mit `members.id`.

@@ -38,17 +38,36 @@ jobs:
       - name: Abhängigkeiten installieren
         run: pnpm install --frozen-lockfile
 
-      - name: Staging D1 Database ID in wrangler.toml eintragen
+      - name: Staging D1 Database ID dynamisch ermitteln & in wrangler.toml eintragen
         env:
           STAGING_D1_DATABASE_ID: ${{ secrets.STAGING_D1_DATABASE_ID }}
         run: |
           node -e '
             const fs = require("node:fs");
-            const id = process.env.STAGING_D1_DATABASE_ID;
-            if (!id) throw new Error("GitHub Secret STAGING_D1_DATABASE_ID fehlt.");
+            const { execSync } = require("node:child_process");
+            let id = "";
+            try {
+              const raw = execSync("npx wrangler d1 list --json", {
+                cwd: "apps/api",
+                encoding: "utf8",
+                stdio: ["ignore", "pipe", "pipe"],
+              });
+              const dbs = JSON.parse(raw);
+              const found = dbs.find((d) => d.name === "chorisma-db-staging");
+              if (found && found.uuid) id = found.uuid;
+            } catch (err) {
+              console.warn("Konnte D1-Liste nicht dynamisch abfragen, nutze Secret-Fallback.");
+            }
+            if (!id) id = process.env.STAGING_D1_DATABASE_ID || "";
+            if (!id) {
+              throw new Error(
+                "chorisma-db-staging nicht gefunden. Bitte zuerst Workflow \"Infrastructure (OpenTofu)\" mit action=apply ausführen.",
+              );
+            }
             const p = "apps/api/wrangler.toml";
             const content = fs.readFileSync(p, "utf8").replace("<STAGING_D1_ID_EINTRAGEN>", id);
             fs.writeFileSync(p, content);
+            console.log("Verwende Staging D1 UUID:", id);
           '
 
       - name: D1-Migrationen auf Staging sicherstellen
