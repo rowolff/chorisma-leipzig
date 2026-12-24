@@ -76,6 +76,17 @@ jobs:
             echo "Kein GitHub Secret PROD_BETTER_AUTH_SECRET gesetzt – überspringe."
           fi
 
+      - name: Optionales EMAIL_API_KEY (Brevo) auf Production synchronisieren
+        working-directory: apps/api
+        env:
+          SECRET_VAL: ${{ secrets.EMAIL_API_KEY }}
+        run: |
+          if [ -n "$SECRET_VAL" ]; then
+            printf '%s' "$SECRET_VAL" | npx wrangler secret put EMAIL_API_KEY --env production
+          else
+            echo "Kein GitHub Secret EMAIL_API_KEY gesetzt – überspringe."
+          fi
+
       - name: Web-App bauen (SvelteKit 5)
         run: pnpm --filter @chorisma/web build
 

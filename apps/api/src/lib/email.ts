@@ -22,7 +22,7 @@ export interface EmailSenderOptions {
 const BREVO_SMTP_ENDPOINT = 'https://api.brevo.com/v3/smtp/email';
 
 /**
- * Zerlegt RFC-5322-Format `"CHORisma Leipzig e.V. <news@chorisma-leipzig.de>"`
+ * Zerlegt RFC-5322-Format `"CHORisma Leipzig e.V. <news@chorisma-leipzig.app>"`
  * oder reine E-Mail-Adressen in das Brevo-Sender-Objekt.
  */
 export function parseSenderAddress(raw: string): { name?: string; email: string } {

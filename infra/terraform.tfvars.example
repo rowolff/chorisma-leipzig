@@ -4,5 +4,5 @@ cloudflare_account_id = "DEINE_CLOUDFLARE_ACCOUNT_ID"
 # Phase 2 (Newsfeed PDFs in R2): später auf true setzen
 enable_r2_attachments = false
 
-# Custom Domains (staging-app.chorisma-leipzig.de / app.chorisma-leipzig.de): später auf true setzen
+# Custom Domains (staging.chorisma-leipzig.app / chorisma-leipzig.app): auf true setzen sobald Zone aktiv ist
 enable_custom_domains = false

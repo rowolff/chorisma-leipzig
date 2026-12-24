@@ -24,7 +24,7 @@ jobs:
       AWS_ACCESS_KEY_ID: ${{ secrets.R2_STATE_ACCESS_KEY_ID }}
       AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_STATE_SECRET_ACCESS_KEY }}
       TF_VAR_enable_r2_attachments: ${{ vars.ENABLE_R2_ATTACHMENTS || 'true' }}
-      TF_VAR_enable_custom_domains: ${{ vars.ENABLE_CUSTOM_DOMAINS || 'false' }}
+      TF_VAR_enable_custom_domains: ${{ vars.ENABLE_CUSTOM_DOMAINS || 'true' }}
     steps:
       - name: Repository auschecken
         uses: actions/checkout@v4
@@ -64,6 +64,7 @@ jobs:
         working-directory: infra
         run: |
           tofu destroy -auto-approve \
+            -target=cloudflare_dns_record.staging_cname \
             -target=cloudflare_pages_domain.staging \
             -target=cloudflare_r2_bucket.attachments_staging \
             -target=cloudflare_pages_project.web_staging \

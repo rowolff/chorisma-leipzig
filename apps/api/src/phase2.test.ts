@@ -17,7 +17,7 @@ const testEnv: Env = {
     APP_ENV: 'local',
     APP_URL: 'http://localhost:5173',
     EMAIL_MODE: 'mock',
-    EMAIL_FROM: 'CHORisma Leipzig e.V. <news@chorisma-leipzig.de>',
+    EMAIL_FROM: 'CHORisma Leipzig e.V. <news@chorisma-leipzig.app>',
     EMAIL_REPLY_TO: 'chorisma2000@gmail.com',
     ALLOW_SEED: 'true',
     BETTER_AUTH_SECRET:
@@ -104,10 +104,10 @@ async function signInAndGetBearerToken(
 describe('Brevo E-Mail-Provider & Mock-Guard (Phase 2)', () => {
     it('parst RFC-5322 Absender korrekt', () => {
         expect(
-            parseSenderAddress('CHORisma Leipzig e.V. <news@chorisma-leipzig.de>'),
+            parseSenderAddress('CHORisma Leipzig e.V. <news@chorisma-leipzig.app>'),
         ).toEqual({
             name: 'CHORisma Leipzig e.V.',
-            email: 'news@chorisma-leipzig.de',
+            email: 'news@chorisma-leipzig.app',
         });
         expect(parseSenderAddress('chorisma2000@gmail.com')).toEqual({
             email: 'chorisma2000@gmail.com',
@@ -181,7 +181,7 @@ describe('Brevo E-Mail-Provider & Mock-Guard (Phase 2)', () => {
         expect(requests[0]!.headers['api-key']).toBe('xkeysib-live-demo-key');
         expect(requests[0]!.body.sender).toEqual({
             name: 'CHORisma Leipzig e.V.',
-            email: 'news@chorisma-leipzig.de',
+            email: 'news@chorisma-leipzig.app',
         });
         expect(requests[0]!.body.replyTo).toEqual({
             email: 'chorisma2000@gmail.com',

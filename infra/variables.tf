@@ -11,18 +11,36 @@ variable "enable_r2_attachments" {
 
 variable "enable_custom_domains" {
   type        = bool
-  default     = false
-  description = "Aktivieren, sobald chorisma-leipzig.de DNS-Records auf Cloudflare zeigen"
+  default     = true
+  description = "Verknüpft Custom Domains (chorisma-leipzig.app & staging.chorisma-leipzig.app) inkl. DNS-CNAMEs"
+}
+
+variable "dns_zone_name" {
+  type        = string
+  default     = "chorisma-leipzig.app"
+  description = "Cloudflare DNS-Zone für die Mitglieder-App"
 }
 
 variable "staging_custom_domain" {
   type        = string
-  default     = "staging-app.chorisma-leipzig.de"
-  description = "Spätere Custom Domain für Staging"
+  default     = "staging.chorisma-leipzig.app"
+  description = "Custom Domain für Staging (Cloudflare Pages)"
 }
 
 variable "prod_custom_domain" {
   type        = string
-  default     = "app.chorisma-leipzig.de"
-  description = "Spätere Custom Domain für Production"
+  default     = "chorisma-leipzig.app"
+  description = "Custom Domain für Production (Cloudflare Pages)"
+}
+
+variable "enable_brevo_dns" {
+  type        = bool
+  default     = true
+  description = "Verwaltet die Brevo-Authentifizierungs-DNS-Records (Brevo-Code, DKIM 1 & 2, DMARC) per OpenTofu"
+}
+
+variable "brevo_verification_code" {
+  type        = string
+  default     = "brevo-code:30d25cfdc1daf61bb20270e261fe710c"
+  description = "Brevo Domain-Verifizierungs-TXT-Wert für chorisma-leipzig.app"
 }

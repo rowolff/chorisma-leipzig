@@ -11,7 +11,7 @@ Dieses Verzeichnis verwaltet alle Cloudflare-Ressourcen für **CHORisma Leipzig 
   - `chorisma-web-prod` (`https://chorisma-web-prod.pages.dev`)
 - **Vorbereitet (per Variable aktivierbar):**
   - `ENABLE_R2_ATTACHMENTS=true` → legt EU-R2-Buckets für Phase 2 (Newsfeed-PDF-Anhänge) an.
-  - `ENABLE_CUSTOM_DOMAINS=true` → verknüpft später `staging-app.chorisma-leipzig.de` & `app.chorisma-leipzig.de`.
+  - `ENABLE_CUSTOM_DOMAINS=true` → verknüpft `staging.chorisma-leipzig.app` & `chorisma-leipzig.app`.
 
 ---
 

@@ -84,7 +84,19 @@ resource "cloudflare_r2_bucket" "attachments_prod" {
   jurisdiction = "eu"
 }
 
-# --- 4. Optional: Custom Domains (aktivieren sobald DNS angebunden ist) ------
+# --- 4. DNS-Zone, Custom Domains & Brevo E-Mail-Authentifizierung ------------
+
+data "cloudflare_zones" "app" {
+  count = (var.enable_custom_domains || var.enable_brevo_dns) ? 1 : 0
+  name  = var.dns_zone_name
+  account = {
+    id = var.cloudflare_account_id
+  }
+}
+
+locals {
+  app_zone_id = (var.enable_custom_domains || var.enable_brevo_dns) ? data.cloudflare_zones.app[0].result[0].id : null
+}
 
 resource "cloudflare_pages_domain" "staging" {
   count        = var.enable_custom_domains ? 1 : 0
@@ -98,4 +110,68 @@ resource "cloudflare_pages_domain" "prod" {
   account_id   = var.cloudflare_account_id
   project_name = cloudflare_pages_project.web_prod.name
   name         = var.prod_custom_domain
+}
+
+resource "cloudflare_dns_record" "staging_cname" {
+  count   = var.enable_custom_domains ? 1 : 0
+  zone_id = local.app_zone_id
+  name    = var.staging_custom_domain
+  type    = "CNAME"
+  content = "${cloudflare_pages_project.web_staging.name}.pages.dev"
+  ttl     = 1
+  proxied = true
+  comment = "CHORisma Staging App (Cloudflare Pages)"
+}
+
+resource "cloudflare_dns_record" "prod_apex" {
+  count   = var.enable_custom_domains ? 1 : 0
+  zone_id = local.app_zone_id
+  name    = var.prod_custom_domain
+  type    = "CNAME"
+  content = "${cloudflare_pages_project.web_prod.name}.pages.dev"
+  ttl     = 1
+  proxied = true
+  comment = "CHORisma Production App (Cloudflare Pages, Apex CNAME Flattening)"
+}
+
+resource "cloudflare_dns_record" "brevo_code" {
+  count   = var.enable_brevo_dns ? 1 : 0
+  zone_id = local.app_zone_id
+  name    = var.dns_zone_name
+  type    = "TXT"
+  content = "\"${var.brevo_verification_code}\""
+  ttl     = 1
+  comment = "Brevo Domain Verification"
+}
+
+resource "cloudflare_dns_record" "brevo_dkim_1" {
+  count   = var.enable_brevo_dns ? 1 : 0
+  zone_id = local.app_zone_id
+  name    = "brevo1._domainkey.${var.dns_zone_name}"
+  type    = "CNAME"
+  content = "b1.chorisma-leipzig-app.dkim.brevo.com"
+  ttl     = 1
+  proxied = false
+  comment = "Brevo DKIM Key 1"
+}
+
+resource "cloudflare_dns_record" "brevo_dkim_2" {
+  count   = var.enable_brevo_dns ? 1 : 0
+  zone_id = local.app_zone_id
+  name    = "brevo2._domainkey.${var.dns_zone_name}"
+  type    = "CNAME"
+  content = "b2.chorisma-leipzig-app.dkim.brevo.com"
+  ttl     = 1
+  proxied = false
+  comment = "Brevo DKIM Key 2"
+}
+
+resource "cloudflare_dns_record" "brevo_dmarc" {
+  count   = var.enable_brevo_dns ? 1 : 0
+  zone_id = local.app_zone_id
+  name    = "_dmarc.${var.dns_zone_name}"
+  type    = "TXT"
+  content = "\"v=DMARC1; p=none; rua=mailto:rua@dmarc.brevo.com\""
+  ttl     = 1
+  comment = "Brevo DMARC Policy"
 }

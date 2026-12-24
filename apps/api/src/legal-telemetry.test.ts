@@ -80,7 +80,7 @@ describe('PII-Bereinigung (sanitizeRoutePath & scrubPii)', () => {
             '/checkin',
         );
         expect(
-            sanitizeRoutePath('https://app.chorisma-leipzig.de/invite?token=abc'),
+            sanitizeRoutePath('https://chorisma-leipzig.app/invite?token=abc'),
         ).toBe('/invite');
     });
 
@@ -279,9 +279,9 @@ describe('Datenschutz-Kenntnisnahme & Anonymisierte Fehlertelemetrie', () => {
         const prodOrigins = getAllowedOrigins({
             ...testEnv,
             APP_ENV: 'production',
-            APP_URL: 'https://app.chorisma-leipzig.de',
+            APP_URL: 'https://chorisma-leipzig.app',
         });
-        expect(prodOrigins).toEqual(['https://app.chorisma-leipzig.de']);
+        expect(prodOrigins).toEqual(['https://chorisma-leipzig.app']);
         expect(prodOrigins).not.toContain('http://localhost:5173');
 
         const localOrigins = getAllowedOrigins(testEnv);
