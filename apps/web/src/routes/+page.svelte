@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import {
 		CHOIR_RESOURCES,
 		formatCentsEur,
@@ -28,6 +29,8 @@
 	let rsvpFeedback = $state<string | null>(null);
 	let excuseNote = $state('');
 	let showNoteInput = $state(false);
+	let noteToggleBtn = $state<HTMLButtonElement | null>(null);
+	let noteEditorEl = $state<HTMLDivElement | null>(null);
 	let showBankDetails = $state(false);
 	let copiedIban = $state(false);
 
@@ -261,7 +264,9 @@
 						</button>
 						<button
 							type="button"
+							bind:this={noteToggleBtn}
 							aria-expanded={showNoteInput}
+							aria-controls="rsvp-note-panel"
 							onclick={() => (showNoteInput = !showNoteInput)}
 							class="min-h-[40px] px-3 text-xs font-medium border border-[var(--color-border)] bg-[var(--color-canvas)] hover:bg-[var(--color-surface)] text-[var(--color-ink-muted)] cursor-pointer"
 						>
@@ -271,7 +276,11 @@
 				</div>
 
 				{#if showNoteInput}
-					<div class="mt-3 pt-3 border-t border-[var(--color-border)] flex flex-col sm:flex-row gap-2 sm:items-end">
+					<div
+						id="rsvp-note-panel"
+						bind:this={noteEditorEl}
+						class="mt-3 pt-3 border-t border-[var(--color-border)] flex flex-col sm:flex-row gap-2 sm:items-end"
+					>
 						<div class="flex-1">
 							<label for="rsvp-note" class="block text-xs font-medium text-[var(--color-ink-muted)] mb-1">
 								Optionale Notiz bei Abmeldung
@@ -288,8 +297,20 @@
 							type="button"
 							disabled={rsvpBusy}
 							onclick={async () => {
+								const startedInEditor =
+									noteEditorEl?.contains(document.activeElement) ?? false;
 								const ok = await updateRsvp('excused');
-								if (ok) showNoteInput = false;
+								if (!ok) return;
+								const focusUnmoved =
+									startedInEditor &&
+									(!document.activeElement ||
+										document.activeElement === document.body ||
+										(noteEditorEl?.contains(document.activeElement) ?? false));
+								showNoteInput = false;
+								if (focusUnmoved) {
+									await tick();
+									noteToggleBtn?.focus();
+								}
 							}}
 							class="min-h-[40px] px-4 text-xs font-semibold bg-[var(--color-warning-bg)] text-[var(--color-warning)] border border-[var(--color-warning)] cursor-pointer shrink-0"
 						>
