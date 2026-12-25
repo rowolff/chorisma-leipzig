@@ -167,9 +167,15 @@ describe('email-template (XSS-sicheres CHORisma HTML-E-Mail-Layout)', () => {
             'href="https://chorisma-leipzig.app/api/news/attachments/att-1"',
         );
         expect(html).not.toContain('Ungültig.pdf');
-        // CTA + Direktlink
+        // CTA-Button verlinkt direkt; Direktlink & Footer-Domain bewusst als Klartext (vermeidet Phishing-Mismatch bei Provider-Link-Rewriting)
         expect(html).toContain('Im Newsfeed lesen &amp; kommentieren');
         expect(html).toContain('href="https://chorisma-leipzig.app/news/post-1"');
+        expect(html).toContain(
+            'Direktlink zum Kopieren: <span style="color: #1e2529;">https://chorisma-leipzig.app/news/post-1</span>',
+        );
+        expect(html).toContain('Interne Mitglieder-App · chorisma-leipzig.app');
+        expect(html).not.toContain('>https://chorisma-leipzig.app/news/post-1</a>');
+        expect(html).not.toContain('>chorisma-leipzig.app</a>');
         // Signatur mit klickbarem Noten-Link
         expect(html).toContain('Noten &amp; Learning-Files');
         expect(html).toContain(

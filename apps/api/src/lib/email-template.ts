@@ -344,7 +344,7 @@ export function renderChorismaEmailHtml(
               </tr>
             </table>
             <p style="margin: 0 0 18px 0; font-family: ${FONT_STACK}; font-size: 12px; line-height: 1.5; color: #4c5769; word-break: break-all;">
-              Direktlink: ${renderLinkTag(safeCtaUrl, escapeHtml(safeCtaUrl))}
+              Direktlink zum Kopieren: <span style="color: #1e2529;">${escapeHtml(safeCtaUrl)}</span>
             </p>`
             : '';
 
@@ -394,9 +394,10 @@ export function renderChorismaEmailHtml(
             </div>`
             : '';
 
+    // Domain im Footer bewusst als Klartext (ohne <a>), damit Provider-Link-Rewriting keinen URL-Domain-Mismatch erzeugt
     const safeAppUrl = options.appUrl ? sanitizeEmailHref(options.appUrl) : null;
-    const footerLink = safeAppUrl
-        ? ` · ${renderLinkTag(safeAppUrl, escapeHtml(safeAppUrl.replace(/^https?:\/\//, '').replace(/\/$/, '')))}`
+    const footerHost = safeAppUrl
+        ? ` · ${escapeHtml(safeAppUrl.replace(/^https?:\/\//, '').replace(/\/$/, ''))}`
         : '';
 
     return `<!doctype html>
@@ -459,7 +460,7 @@ export function renderChorismaEmailHtml(
           <tr>
             <td style="padding: 14px 28px; background-color: #f7f8f8; border-top: 1px solid #dce2e3;">
               <p style="margin: 0; font-family: ${FONT_STACK}; font-size: 12px; line-height: 1.5; color: #4c5769;">
-                CHORisma Leipzig e.V. · Interne Mitglieder-App${footerLink}
+                CHORisma Leipzig e.V. · Interne Mitglieder-App${footerHost}
               </p>
             </td>
           </tr>
