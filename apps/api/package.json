@@ -19,7 +19,7 @@
     "better-auth": "^1.2.8",
     "drizzle-orm": "^0.45.2",
     "hono": "^4.7.10",
-    "zod": "^3.25.0"
+    "zod": "^4.6.6"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20250520.0",
@@ -28,7 +28,7 @@
     "better-sqlite3": "^13.2.0",
     "drizzle-kit": "^0.31.4",
     "tsx": "^4.19.4",
-    "typescript": "^5.8.3",
+    "typescript": "^6.0.0",
     "vitest": "^5.1.2",
     "wrangler": "^4.177.0"
   }

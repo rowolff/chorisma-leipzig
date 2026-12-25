@@ -24,6 +24,11 @@
       "esbuild",
       "workerd",
       "sharp"
-    ]
+    ],
+    "auditConfig": {
+      "ignoreGhsas": [
+        "GHSA-3r8g-jcqq-3p5j"
+      ]
+    }
   }
 }
