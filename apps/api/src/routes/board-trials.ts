@@ -18,7 +18,11 @@ import {
     normalizeNullable,
     todayIsoDate,
 } from '../lib/member-helpers.js';
-import { DomainError, promoteTrialMember } from '../services/member-service.js';
+import {
+    DomainError,
+    promoteTrialMember,
+    updateMemberMasterData,
+} from '../services/member-service.js';
 
 export function createBoardTrialRoutes(
     getDb: (c: { env: AppBindings['Bindings'] }) => AppDb,
@@ -168,24 +172,51 @@ export function createBoardTrialRoutes(
         if (!existing) {
             return c.json({ error: 'Schnupperer nicht gefunden.' }, 404);
         }
+        if (
+            existing.status !== 'trial' &&
+            existing.status !== 'trial_form_open' &&
+            existing.status !== 'trial_declined'
+        ) {
+            return c.json(
+                { error: 'Diese Person ist kein Schnupperer.' },
+                400,
+            );
+        }
 
-        const now = new Date();
-        const updates: Partial<typeof members.$inferInsert> = {
-            updatedAt: now,
-        };
-        if (parsed.data.status !== undefined) updates.status = parsed.data.status;
-        if (parsed.data.voiceGroup !== undefined)
-            updates.voiceGroup = parsed.data.voiceGroup;
-        if (parsed.data.email !== undefined)
-            updates.email = normalizeNullable(parsed.data.email)?.toLowerCase() ?? null;
-        if (parsed.data.phone !== undefined)
-            updates.phone = normalizeNullable(parsed.data.phone);
-        if (parsed.data.notes !== undefined)
-            updates.notes = normalizeNullable(parsed.data.notes);
+        const hasMasterDataUpdate =
+            parsed.data.voiceGroup !== undefined ||
+            parsed.data.email !== undefined ||
+            parsed.data.phone !== undefined ||
+            parsed.data.notes !== undefined;
 
-        await db.update(members).set(updates).where(eq(members.id, id));
+        if (hasMasterDataUpdate) {
+            try {
+                await updateMemberMasterData(
+                    db,
+                    currentUser,
+                    id,
+                    {
+                        voiceGroup: parsed.data.voiceGroup,
+                        email: parsed.data.email,
+                        phone: parsed.data.phone,
+                        notes: parsed.data.notes,
+                    },
+                    c.get('sessionId'),
+                );
+            } catch (err) {
+                if (err instanceof DomainError) {
+                    return c.json({ error: err.message }, err.status);
+                }
+                throw err;
+            }
+        }
 
         if (parsed.data.status && parsed.data.status !== existing.status) {
+            const now = new Date();
+            await db
+                .update(members)
+                .set({ status: parsed.data.status, updatedAt: now })
+                .where(eq(members.id, id));
             await db.insert(memberStatusHistory).values({
                 id: crypto.randomUUID(),
                 memberId: id,

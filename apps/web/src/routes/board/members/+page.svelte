@@ -56,6 +56,7 @@
 	let editInterval = $state<PaymentInterval>('yearly');
 	let editJoinedAt = $state('');
 	let editEmail = $state('');
+	let originalEmail = $state('');
 	let editPhone = $state('');
 	let editAddress = $state('');
 	let editBirthday = $state('');
@@ -113,7 +114,8 @@
 			editTariff = data.member.tariff;
 			editInterval = data.member.paymentInterval;
 			editJoinedAt = data.member.joinedAt ?? '';
-			editEmail = data.member.email ?? '';
+			editEmail = data.account?.email ?? data.member.email ?? '';
+			originalEmail = editEmail.trim().toLowerCase();
 			editPhone = data.member.phone ?? '';
 			editAddress = data.member.address ?? '';
 			editBirthday = data.member.birthday ?? '';
@@ -156,6 +158,8 @@
 		error = null;
 		feedback = null;
 		try {
+			const normalizedEditEmail = editEmail.trim().toLowerCase();
+			const emailChanged = canEditEmail && normalizedEditEmail !== originalEmail;
 			const res = await updateBoardMember(selectedId, {
 				firstName: editFirstName.trim(),
 				lastName: editLastName.trim(),
@@ -163,17 +167,24 @@
 				tariff: editTariff,
 				paymentInterval: editInterval,
 				joinedAt: editJoinedAt,
-				...(canEditEmail ? { email: editEmail } : {}),
+				...(emailChanged ? { email: editEmail.trim() } : {}),
 				phone: editPhone,
 				address: editAddress,
 				birthday: editBirthday,
 				notes: editNotes,
 			});
 			const editedSelf = selectedId === sessionStore.profile?.member?.id;
+			if (emailChanged || res.invitationsRevoked) {
+				createdInviteUrl = null;
+				copiedInvite = false;
+			}
 			if (res.loginEmailUpdated) {
 				feedback = editedSelf
 					? 'Stammdaten & eigene Login-E-Mail gespeichert (andere Sitzungen wurden abgemeldet).'
 					: 'Stammdaten & Login-E-Mail gespeichert (bestehende Sitzungen des Mitglieds wurden abgemeldet; das bisherige Passwort bleibt gültig).';
+			} else if (res.invitationsRevoked) {
+				feedback =
+					'Stammdaten gespeichert. Offene Einladungen für die bisherige E-Mail-Adresse wurden widerrufen – bitte erstelle bei Bedarf einen neuen Einladungslink.';
 			} else {
 				feedback = 'Stammdaten gespeichert.';
 			}

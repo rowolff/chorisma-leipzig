@@ -396,6 +396,7 @@ export async function updateBoardMember(
 	ok: boolean;
 	loginEmailUpdated?: boolean;
 	sessionsRevoked?: boolean;
+	invitationsRevoked?: boolean;
 }> {
 	return apiFetch(`/api/board/members/${id}`, {
 		method: 'PATCH',

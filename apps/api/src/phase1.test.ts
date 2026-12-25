@@ -531,7 +531,22 @@ describe('Phase 1 Vorstands-Verwaltung, Proben-Tracking & Finanzen', () => {
         );
         expect(duplicateEmailRes.status).toBe(409);
 
-        // 4. Admin ändert Login-E-Mail -> alte Session wird widerrufen, Passwort bleibt gültig
+        // 4. Admin ändert Login-E-Mail -> alte Session & alte Reset-Tokens werden widerrufen, Passwort bleibt gültig
+        const preChangeResetToken = 'pre-change-reset-token-1234567890';
+        const choirAccountId = (
+            await db.query.user.findFirst({
+                where: (u, { eq }) => eq(u.email, 'chorleitung@example.test'),
+            })
+        )!.id;
+        await db.insert(schema.verification).values({
+            id: crypto.randomUUID(),
+            identifier: `reset-password:${preChangeResetToken}`,
+            value: choirAccountId,
+            expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+            createdAt: new Date(),
+            updatedAt: new Date(),
+        });
+
         const adminEmailRes = await app.request(
             `/api/board/members/${targetMemberId}`,
             {
@@ -554,6 +569,39 @@ describe('Phase 1 Vorstands-Verwaltung, Proben-Tracking & Finanzen', () => {
         };
         expect(adminEmailBody.loginEmailUpdated).toBe(true);
         expect(adminEmailBody.sessionsRevoked).toBe(true);
+
+        // Alter Passwort-Reset-Link aus dem alten Postfach ist ungültig
+        const preChangeResetRes = await app.request(
+            '/api/auth/reset-password',
+            {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Origin: 'http://localhost:5173',
+                },
+                body: JSON.stringify({
+                    token: preChangeResetToken,
+                    newPassword: 'GeaendertesPasswort2026!',
+                }),
+            },
+            testEnv,
+        );
+        expect(preChangeResetRes.status).not.toBe(200);
+
+        // PATCH /api/board/trials/:id blockiert reguläre Mitglieder (kein Umgehen des E-Mail-Schutzes)
+        const trialBypassRes = await app.request(
+            `/api/board/trials/${targetMemberId}`,
+            {
+                method: 'PATCH',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${boardToken}`,
+                },
+                body: JSON.stringify({ email: 'bypass@example.test' }),
+            },
+            testEnv,
+        );
+        expect(trialBypassRes.status).toBe(400);
 
         // Alte Session ist sofort ungültig
         const oldSessionRes = await app.request(

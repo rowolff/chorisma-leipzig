@@ -1,4 +1,4 @@
-import { and, eq, isNull, ne } from 'drizzle-orm';
+import { and, eq, isNull, like, ne } from 'drizzle-orm';
 import type { BatchItem } from 'drizzle-orm/batch';
 import {
     hasPermission,
@@ -15,6 +15,7 @@ import {
     memberStatusHistory,
     session,
     user,
+    verification,
 } from '../db/schema.js';
 import type { AuthContextUser, Env } from '../env.js';
 import {
@@ -295,6 +296,7 @@ export async function updateMemberMasterData(
 ): Promise<{
     loginEmailUpdated: boolean;
     sessionsRevoked: boolean;
+    invitationsRevoked: boolean;
 }> {
     const [existing] = await db
         .select()
@@ -433,18 +435,43 @@ export async function updateMemberMasterData(
         }),
     ];
 
+    let hasOpenInvitation = false;
+    if (!linkedUser && memberEmailChanged) {
+        const [openInvite] = await db
+            .select({ id: invitations.id })
+            .from(invitations)
+            .where(
+                and(
+                    eq(invitations.memberId, memberId),
+                    isNull(invitations.acceptedAt),
+                    isNull(invitations.revokedAt),
+                ),
+            )
+            .limit(1);
+        hasOpenInvitation = Boolean(openInvite);
+    }
+
     if (linkedUser) {
+        const nameFieldsRequested =
+            input.firstName !== undefined || input.lastName !== undefined;
         const nextFullName = `${nextFirstName} ${nextLastName}`.trim();
-        const nameChanged = nextFullName !== linkedUser.name;
+        const nameChanged =
+            nameFieldsRequested && nextFullName !== linkedUser.name;
+
         if (nameChanged || loginEmailChanged) {
+            const userUpdates: Partial<typeof user.$inferInsert> = {
+                updatedAt: now,
+            };
+            if (nameChanged) {
+                userUpdates.name = nextFullName;
+            }
+            if (loginEmailChanged && nextEmail) {
+                userUpdates.email = nextEmail;
+            }
             statements.push(
                 db
                     .update(user)
-                    .set({
-                        name: nextFullName,
-                        email: loginEmailChanged && nextEmail ? nextEmail : linkedUser.email,
-                        updatedAt: now,
-                    })
+                    .set(userUpdates)
                     .where(eq(user.id, linkedUser.id)),
             );
         }
@@ -459,7 +486,18 @@ export async function updateMemberMasterData(
                           ne(session.id, currentSessionId),
                       )
                     : eq(session.userId, linkedUser.id);
-            statements.push(db.delete(session).where(revokeCondition));
+            statements.push(
+                db.delete(session).where(revokeCondition),
+                // Vorherige Passwort-Reset-Links an das alte Postfach ungültig machen
+                db
+                    .delete(verification)
+                    .where(
+                        and(
+                            like(verification.identifier, 'reset-password:%'),
+                            eq(verification.value, linkedUser.id),
+                        ),
+                    ),
+            );
         }
     } else if (memberEmailChanged) {
         // Offene Einladungen für die alte E-Mail-Adresse sicherheitshalber widerrufen
@@ -482,5 +520,6 @@ export async function updateMemberMasterData(
     return {
         loginEmailUpdated: loginEmailChanged,
         sessionsRevoked: loginEmailChanged,
+        invitationsRevoked: hasOpenInvitation,
     };
 }
