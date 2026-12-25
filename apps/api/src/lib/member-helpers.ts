@@ -5,6 +5,7 @@ import { duesSettings, invitations, members } from '../db/schema.js';
 import type { Env } from '../env.js';
 import { generateSecureToken, sha256Hex } from './crypto.js';
 import { sendEmail } from './email.js';
+import { renderChorismaEmailHtml } from './email-template.js';
 
 export function normalizeNullable(value: string | null | undefined): string | null {
     if (value === undefined || value === null) return null;
@@ -122,18 +123,39 @@ export async function createInvitationForMember(
         createdAt: now,
     });
 
-    const inviteUrl = `${env.APP_URL.replace(/\/$/, '')}/invite?token=${token}`;
+    const baseUrl = env.APP_URL.replace(/\/$/, '');
+    const inviteUrl = `${baseUrl}/invite?token=${token}`;
+    const greeting = `Hallo ${options.firstName},`;
+    const bodyMarkdown = [
+        'du wurdest für die interne Mitglieder-App von **CHORisma Leipzig e.V.** eingeladen.',
+        `Über deinen persönlichen Einmal-Link kannst du dein Passwort festlegen und dich direkt anmelden. Der Link ist **${days} Tage** gültig.`,
+    ].join('\n\n');
+
     await sendEmail(env, {
         to: normalizedEmail,
+        toName: options.firstName,
         subject: 'Einladung zur CHORisma Leipzig Mitglieder-App',
         text: [
-            `Hallo ${options.firstName},`,
+            greeting,
             '',
             'du wurdest für die Mitglieder-App von CHORisma Leipzig e.V. eingeladen.',
             `Über diesen persönlichen Einmal-Link kannst du dein Passwort festlegen: ${inviteUrl}`,
             '',
             `Der Link ist ${days} Tage gültig.`,
         ].join('\n'),
+        html: renderChorismaEmailHtml({
+            preheader: `Einladung zur CHORisma Leipzig Mitglieder-App (${days} Tage gültig)`,
+            eyebrow: 'CHORisma Leipzig e.V. · Einladung',
+            headline: 'Willkommen in der Mitglieder-App',
+            greeting,
+            bodyMarkdown,
+            cta: {
+                label: 'Zugang jetzt aktivieren',
+                url: inviteUrl,
+            },
+            closingLines: ['Herzliche Grüße', 'Dein Vorstand · CHORisma Leipzig e.V.'],
+            appUrl: baseUrl,
+        }),
     });
 
     return {

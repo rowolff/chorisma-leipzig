@@ -37,7 +37,7 @@ APP_URL = "https://staging.chorisma-leipzig.app"
 EXTRA_TRUSTED_ORIGINS = "https://chorisma-web-staging.pages.dev"
 EMAIL_MODE = "mock"                     # In Staging niemals echte Adressen anmailen
 EMAIL_FROM = "CHORisma Staging <noreply@chorisma-leipzig.app>"
-EMAIL_REPLY_TO = "chorisma2000@gmail.com"
+EMAIL_REPLY_TO = "news@chorisma-leipzig.app" # Cloudflare Email Routing leitet an chorisma2000@gmail.com weiter
 ALLOW_SEED = "true"
 
 [[env.staging.d1_databases]]
@@ -61,7 +61,7 @@ APP_URL = "https://chorisma-leipzig.app"
 EXTRA_TRUSTED_ORIGINS = "https://chorisma-web-prod.pages.dev"
 EMAIL_MODE = "live"                     # Versand über Brevo HTTP-REST-API (API-Key via `wrangler secret put`)
 EMAIL_FROM = "CHORisma Leipzig e.V. <news@chorisma-leipzig.app>"
-EMAIL_REPLY_TO = "chorisma2000@gmail.com"
+EMAIL_REPLY_TO = "news@chorisma-leipzig.app" # Cloudflare Email Routing leitet an chorisma2000@gmail.com weiter (Domain-Alignment)
 ALLOW_SEED = "false"
 
 [[env.production.d1_databases]]

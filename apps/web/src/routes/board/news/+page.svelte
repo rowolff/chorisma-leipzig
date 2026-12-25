@@ -389,7 +389,7 @@
 						</div>
 						<p class="text-[var(--color-ink-muted)]">
 							Datenschutzfreundlicher <strong>Einzelversand</strong> (kein BCC).
-							Antworten gehen automatisch an <code>chorisma2000@gmail.com</code>;
+							Antworten gehen an <code>news@chorisma-leipzig.app</code> (automatische Weiterleitung an den Vorstand);
 							der Link <em>„Noten &amp; Learning-Files“</em> wird automatisch als Signatur angehängt.
 						</p>
 					</div>
