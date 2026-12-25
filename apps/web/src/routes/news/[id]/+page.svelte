@@ -120,17 +120,23 @@
 
 	async function handleAddComment(event: SubmitEvent) {
 		event.preventDefault();
-		const text = newCommentBody.trim();
+		const rawDraft = newCommentBody;
+		const text = rawDraft.trim();
 		if (!text || !post) return;
+		const targetPostId = post.id;
 		postingComment = true;
 		error = null;
 		feedback = null;
 		try {
-			await createNewsComment(post.id, text);
-			newCommentBody = '';
+			await createNewsComment(targetPostId, text);
+			if (postId !== targetPostId) return;
+			if (newCommentBody === rawDraft) {
+				newCommentBody = '';
+			}
 			feedback = 'Dein Kommentar wurde veröffentlicht.';
-			await loadDetail(post.id, true);
+			await loadDetail(targetPostId, true);
 		} catch (err) {
+			if (postId !== targetPostId) return;
 			error =
 				err instanceof Error
 					? err.message
@@ -149,17 +155,23 @@
 
 	async function handleSaveEdit(event: SubmitEvent, commentId: string) {
 		event.preventDefault();
-		if (!editBody.trim()) return;
+		const submittedBody = editBody;
+		if (!submittedBody.trim()) return;
+		const targetPostId = postId;
 		savingEdit = true;
 		error = null;
 		feedback = null;
 		try {
-			await updateNewsComment(commentId, editBody.trim());
-			editingCommentId = null;
-			editBody = '';
+			await updateNewsComment(commentId, submittedBody.trim());
+			if (postId !== targetPostId) return;
+			if (editingCommentId === commentId && editBody === submittedBody) {
+				editingCommentId = null;
+				editBody = '';
+			}
 			feedback = 'Kommentar wurde aktualisiert.';
-			await loadDetail(postId, true);
+			await loadDetail(targetPostId, true);
 		} catch (err) {
+			if (postId !== targetPostId) return;
 			error =
 				err instanceof Error
 					? err.message
@@ -174,15 +186,18 @@
 			? 'Möchtest du deinen Kommentar wirklich löschen?'
 			: `Kommentar von "${comment.authorName}" wirklich endgültig löschen?`;
 		if (!confirm(msg)) return;
+		const targetPostId = postId;
 		error = null;
 		feedback = null;
 		try {
 			await deleteNewsComment(comment.id);
+			if (postId !== targetPostId) return;
 			if (editingCommentId === comment.id) editingCommentId = null;
 			if (hidingCommentId === comment.id) hidingCommentId = null;
 			feedback = 'Kommentar wurde gelöscht.';
-			await loadDetail(postId, true);
+			await loadDetail(targetPostId, true);
 		} catch (err) {
+			if (postId !== targetPostId) return;
 			error =
 				err instanceof Error ? err.message : 'Löschen fehlgeschlagen.';
 		}
@@ -200,18 +215,27 @@
 		hidden: boolean,
 		reason?: string,
 	) {
+		const targetPostId = postId;
+		const submittedReason = hideReason;
 		moderating = true;
 		error = null;
 		feedback = null;
 		try {
 			await setNewsCommentVisibility(commentId, hidden, reason);
-			hidingCommentId = null;
-			hideReason = '';
+			if (postId !== targetPostId) return;
+			if (
+				hidingCommentId === commentId &&
+				hideReason === submittedReason
+			) {
+				hidingCommentId = null;
+				hideReason = '';
+			}
 			feedback = hidden
 				? 'Kommentar wurde ausgeblendet.'
 				: 'Kommentar ist wieder sichtbar.';
-			await loadDetail(postId, true);
+			await loadDetail(targetPostId, true);
 		} catch (err) {
+			if (postId !== targetPostId) return;
 			error =
 				err instanceof Error
 					? err.message

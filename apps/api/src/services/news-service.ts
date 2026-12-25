@@ -228,9 +228,13 @@ async function resolveAuthorDisplayName(
             .where(eq(members.id, actor.memberId))
             .limit(1);
 
-        if (member) {
-            return `${member.firstName} ${member.lastName}`.trim();
+        if (!member) {
+            throw new DomainError(
+                'Verknüpftes Mitgliederprofil nicht gefunden.',
+                403,
+            );
         }
+        return `${member.firstName} ${member.lastName}`.trim();
     }
     return actor.name;
 }

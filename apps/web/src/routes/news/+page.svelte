@@ -61,12 +61,21 @@
 
 	function handleSearch(event: SubmitEvent) {
 		event.preventDefault();
+		const nextQuery = searchInput.trim();
+		if (currentPage === 1 && activeQuery === nextQuery) {
+			void loadPage(1, nextQuery);
+			return;
+		}
 		currentPage = 1;
-		activeQuery = searchInput.trim();
+		activeQuery = nextQuery;
 	}
 
 	function resetSearch() {
 		searchInput = '';
+		if (currentPage === 1 && activeQuery === '') {
+			void loadPage(1, '');
+			return;
+		}
 		activeQuery = '';
 		currentPage = 1;
 	}
@@ -154,7 +163,7 @@
 		{/if}
 	</form>
 
-	{#if activeQuery}
+	{#if activeQuery && !error}
 		<p class="text-xs text-[var(--color-ink-muted)]" role="status">
 			Suchergebnisse für <strong class="text-[var(--color-ink)]">„{activeQuery}“</strong>:
 			{total} {total === 1 ? 'Beitrag' : 'Beiträge'} gefunden.
@@ -164,13 +173,18 @@
 	{#if error}
 		<div
 			role="alert"
-			class="p-4 text-sm bg-[var(--color-danger-bg)] text-[var(--color-danger)] border border-[var(--color-danger)]/30"
+			class="p-4 text-sm bg-[var(--color-danger-bg)] text-[var(--color-danger)] border border-[var(--color-danger)]/30 flex flex-wrap items-center justify-between gap-3"
 		>
-			{error}
+			<span>{error}</span>
+			<button
+				type="button"
+				onclick={() => void loadPage(currentPage, activeQuery)}
+				class="min-h-[38px] px-3.5 bg-white text-[var(--color-danger)] border border-[var(--color-danger)]/40 text-xs font-semibold cursor-pointer"
+			>
+				Erneut versuchen
+			</button>
 		</div>
-	{/if}
-
-	{#if !hasLoadedOnce && loading}
+	{:else if !hasLoadedOnce && loading}
 		<p class="text-sm text-[var(--color-ink-muted)] py-6" role="status">Lade Beiträge …</p>
 	{:else if total === 0 && !loading}
 		<div class="border border-[var(--color-border)] bg-[var(--color-surface)] p-6 text-sm text-[var(--color-ink-muted)]">
