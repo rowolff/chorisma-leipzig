@@ -342,16 +342,22 @@
 		</select>
 	</div>
 
-	{#if feedback}
-		<div role="status" class="p-3 bg-[var(--color-success-bg)] text-[var(--color-success)] text-sm space-y-1">
+	<div
+		role="status"
+		aria-live="polite"
+		class={feedback
+			? 'p-3 bg-[var(--color-success-bg)] text-[var(--color-success)] text-sm space-y-1'
+			: 'sr-only'}
+	>
+		{#if feedback}
 			<p class="font-medium">{feedback}</p>
 			{#if createdInviteUrl}
 				<p class="text-xs break-all">
 					Einladungslink: <code class="bg-white/70 px-1.5 py-0.5">{createdInviteUrl}</code>
 				</p>
 			{/if}
-		</div>
-	{/if}
+		{/if}
+	</div>
 	{#if error}
 		<div role="alert" class="p-3 bg-[var(--color-danger-bg)] text-[var(--color-danger)] text-sm">
 			{error}
@@ -361,11 +367,20 @@
 	<div class="grid gap-5 lg:grid-cols-[1fr_400px]">
 		<!-- Mitgliederliste -->
 		<div class="border border-[var(--color-border)] divide-y divide-[var(--color-border)] bg-[var(--color-canvas)] self-start">
-			{#if loading}
-				<p role="status" class="p-4 text-sm text-[var(--color-ink-muted)]">Lade Mitglieder …</p>
-			{:else if members.length === 0}
-				<p role="status" class="p-4 text-sm text-[var(--color-ink-muted)]">Keine Treffer.</p>
-			{:else}
+			<p
+				role="status"
+				aria-live="polite"
+				class={loading || members.length === 0 ? 'p-4 text-sm text-[var(--color-ink-muted)]' : 'sr-only'}
+			>
+				{#if loading}
+					Lade Mitglieder …
+				{:else if members.length === 0}
+					Keine Treffer.
+				{:else}
+					{members.length} Mitglieder geladen.
+				{/if}
+			</p>
+			{#if !loading && members.length > 0}
 				{#each members as m (m.id)}
 					<button
 						type="button"

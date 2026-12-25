@@ -100,10 +100,18 @@
 		</p>
 		<h1 class="text-2xl font-bold mb-4">Zugang aktivieren</h1>
 
+		<div role="status" aria-live="polite" class="sr-only">
+			{#if loading}
+				Prüfe Einladungslink …
+			{:else if activatedEmail}
+				Dein Zugang für {activatedEmail} wurde erfolgreich aktiviert.
+			{/if}
+		</div>
+
 		{#if loading}
-			<p role="status" class="text-sm text-[var(--color-ink-muted)]">Prüfe Einladungslink …</p>
+			<p class="text-sm text-[var(--color-ink-muted)]">Prüfe Einladungslink …</p>
 		{:else if activatedEmail}
-			<div role="status" class="p-4 bg-[var(--color-success-bg)] text-[var(--color-success)] text-sm space-y-2">
+			<div class="p-4 bg-[var(--color-success-bg)] text-[var(--color-success)] text-sm space-y-2">
 				<p class="font-semibold">Dein Zugang wurde erfolgreich aktiviert!</p>
 				<p>
 					Du kannst dich jetzt mit <strong>{activatedEmail}</strong> anmelden.

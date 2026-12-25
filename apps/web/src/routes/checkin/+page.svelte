@@ -46,15 +46,23 @@
 			QR-Proben-Check-in
 		</p>
 
+		<div role="status" aria-live="polite" class="sr-only">
+			{#if checking}
+				Check-in läuft. Deine Anwesenheit wird gerade eingetragen.
+			{:else if result}
+				Eingecheckt für {result.title} am {formatIsoDateDe(result.rehearsalDate)}.
+			{/if}
+		</div>
+
 		{#if checking}
-			<div role="status">
+			<div>
 				<h1 class="text-2xl font-bold">Check-in läuft …</h1>
 				<p class="text-sm text-[var(--color-ink-muted)] mt-2">
 					Deine Anwesenheit wird gerade eingetragen.
 				</p>
 			</div>
 		{:else if result}
-			<div role="status" class="p-4 bg-[var(--color-success-bg)] text-[var(--color-success)]">
+			<div class="p-4 bg-[var(--color-success-bg)] text-[var(--color-success)]">
 				<h1 class="text-2xl font-bold">Eingecheckt!</h1>
 				<p class="text-sm mt-1">
 					Schön, dass du da bist, <strong>{sessionStore.user?.name}</strong>!

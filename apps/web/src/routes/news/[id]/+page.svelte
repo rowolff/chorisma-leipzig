@@ -272,14 +272,15 @@
 		</div>
 	{/if}
 
-	{#if feedback}
-		<div
-			role="status"
-			class="p-3.5 text-sm bg-[var(--color-success-bg)] text-[var(--color-success)] border border-[var(--color-success)]/30"
-		>
-			{feedback}
-		</div>
-	{/if}
+	<div
+		role="status"
+		aria-live="polite"
+		class={feedback
+			? 'p-3.5 text-sm bg-[var(--color-success-bg)] text-[var(--color-success)] border border-[var(--color-success)]/30'
+			: 'sr-only'}
+	>
+		{feedback ?? ''}
+	</div>
 
 	{#if loading && !post}
 		<p role="status" class="text-sm text-[var(--color-ink-muted)] py-6">Lade Beitrag …</p>

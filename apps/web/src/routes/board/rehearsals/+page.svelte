@@ -157,11 +157,13 @@
 			>
 				{generating ? 'Erstelle Termine …' : 'Donnerstage generieren'}
 			</button>
-			{#if generatorMessage}
-				<span role="status" class="text-sm text-[var(--color-info)] font-medium">
-					{generatorMessage}
-				</span>
-			{/if}
+			<span
+				role="status"
+				aria-live="polite"
+				class={generatorMessage ? 'text-sm text-[var(--color-info)] font-medium' : 'sr-only'}
+			>
+				{generatorMessage ?? ''}
+			</span>
 		</div>
 	</form>
 

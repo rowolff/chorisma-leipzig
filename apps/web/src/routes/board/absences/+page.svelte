@@ -101,11 +101,13 @@
 		</div>
 	</div>
 
-	{#if feedback}
-		<div role="status" class="p-3 bg-[var(--color-success-bg)] text-[var(--color-success)] text-sm">
-			{feedback}
-		</div>
-	{/if}
+	<div
+		role="status"
+		aria-live="polite"
+		class={feedback ? 'p-3 bg-[var(--color-success-bg)] text-[var(--color-success)] text-sm' : 'sr-only'}
+	>
+		{feedback ?? ''}
+	</div>
 	{#if error}
 		<div role="alert" class="p-3 bg-[var(--color-danger-bg)] text-[var(--color-danger)] text-sm">
 			{error}

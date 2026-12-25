@@ -46,10 +46,15 @@
 	<div class="border border-[var(--color-border)] bg-[var(--color-canvas)] p-6 md:p-8">
 		<h1 class="text-2xl font-bold mb-4">Neues Passwort festlegen</h1>
 
+		<div
+			role="status"
+			aria-live="polite"
+			class={done ? 'p-4 bg-[var(--color-success-bg)] text-[var(--color-success)] text-sm' : 'sr-only'}
+		>
+			{done ? 'Dein Passwort wurde aktualisiert.' : ''}
+		</div>
+
 		{#if done}
-			<div role="status" class="p-4 bg-[var(--color-success-bg)] text-[var(--color-success)] text-sm">
-				Dein Passwort wurde aktualisiert.
-			</div>
 			<a
 				href="/login"
 				class="mt-4 inline-flex items-center justify-center w-full min-h-[46px] bg-[var(--color-primary)] text-white font-semibold no-underline"

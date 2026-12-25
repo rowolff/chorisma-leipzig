@@ -206,14 +206,15 @@
 		</div>
 	{/if}
 
-	{#if feedback}
-		<div
-			role="status"
-			class="p-3.5 text-sm bg-[var(--color-success-bg)] text-[var(--color-success)] border border-[var(--color-success)]/30"
-		>
-			{feedback}
-		</div>
-	{/if}
+	<div
+		role="status"
+		aria-live="polite"
+		class={feedback
+			? 'p-3.5 text-sm bg-[var(--color-success-bg)] text-[var(--color-success)] border border-[var(--color-success)]/30'
+			: 'sr-only'}
+	>
+		{feedback ?? ''}
+	</div>
 
 	<form
 		onsubmit={handleSubmit}
@@ -273,7 +274,6 @@
 				</label>
 				<button
 					type="button"
-					aria-pressed={showPreview}
 					onclick={() => (showPreview = !showPreview)}
 					class="text-xs font-semibold text-[var(--color-primary)] hover:underline cursor-pointer bg-transparent border-0 p-0"
 				>

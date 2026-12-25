@@ -10,7 +10,6 @@
 	let { open, onAccept }: Props = $props();
 
 	let dialogEl = $state<HTMLDivElement | null>(null);
-	let previousFocus: HTMLElement | null = null;
 
 	function getFocusableElements(container: HTMLElement): HTMLElement[] {
 		return Array.from(
@@ -45,19 +44,9 @@
 
 	$effect(() => {
 		if (open) {
-			previousFocus =
-				document.activeElement instanceof HTMLElement
-					? document.activeElement
-					: null;
 			void tick().then(() => {
 				dialogEl?.focus();
 			});
-			return () => {
-				if (previousFocus && previousFocus.isConnected) {
-					previousFocus.focus();
-				}
-				previousFocus = null;
-			};
 		}
 	});
 </script>

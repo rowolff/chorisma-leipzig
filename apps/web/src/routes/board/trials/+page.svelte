@@ -184,16 +184,22 @@
 		</button>
 	</form>
 
-	{#if feedback}
-		<div role="status" class="p-4 bg-[var(--color-success-bg)] text-[var(--color-success)] text-sm space-y-2">
+	<div
+		role="status"
+		aria-live="polite"
+		class={feedback
+			? 'p-4 bg-[var(--color-success-bg)] text-[var(--color-success)] text-sm space-y-2'
+			: 'sr-only'}
+	>
+		{#if feedback}
 			<p class="font-semibold">{feedback}</p>
 			{#if createdInviteUrl}
 				<p class="text-xs break-all">
 					Einladungslink: <code class="bg-white/70 px-1.5 py-0.5">{createdInviteUrl}</code>
 				</p>
 			{/if}
-		</div>
-	{/if}
+		{/if}
+	</div>
 	{#if error}
 		<div role="alert" class="p-3 bg-[var(--color-danger-bg)] text-[var(--color-danger)] text-sm">
 			{error}

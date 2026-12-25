@@ -51,16 +51,15 @@
 	let privacyCheckedLocally = $state(false);
 	let syncingPrivacyToServer = $state(false);
 	let mainEl = $state<HTMLElement | null>(null);
-	let routeAnnouncement = $state('');
+	let privacyReturnFocus: HTMLElement | null = null;
 
 	afterNavigate(async (navigation) => {
-		// Nur bei echten Client-Navigationen (nicht beim Erstaufruf) ansagen & Fokus setzen
+		// Nur bei echten Client-Navigationen (nicht beim Erstaufruf) Fokus setzen;
+		// SvelteKit kündigt document.title bereits über seine eigene Live-Region an.
 		if (!navigation.from) return;
 		await tick();
-		const title = document.title.replace(/\s*–\s*CHORisma Leipzig$/, '').trim();
-		routeAnnouncement = title ? `Seite geladen: ${title}` : 'Neue Seite geladen';
 		if (!showPrivacyModal && !page.url.hash) {
-			mainEl?.focus();
+			mainEl?.focus({ preventScroll: true });
 		}
 	});
 
@@ -137,10 +136,19 @@
 		} catch {
 			// localStorage evtl. deaktiviert
 		}
+		await tick();
+		if (privacyReturnFocus && privacyReturnFocus.isConnected) {
+			privacyReturnFocus.focus();
+		}
+		privacyReturnFocus = null;
 		await syncPrivacyToServerIfNeeded();
 	}
 
 	function reopenPrivacyNotice() {
+		privacyReturnFocus =
+			document.activeElement instanceof HTMLElement
+				? document.activeElement
+				: null;
 		devicePrivacyVersion = null;
 	}
 
@@ -151,11 +159,6 @@
 </script>
 
 <div class="min-h-dvh flex flex-col bg-[var(--color-canvas)] text-[var(--color-ink)]">
-	<!-- Screenreader-Ansage bei Client-Routenwechsel -->
-	<div class="sr-only" role="status" aria-live="polite" aria-atomic="true">
-		{routeAnnouncement}
-	</div>
-
 	<div class="min-h-dvh flex flex-col" inert={showPrivacyModal}>
 		<a href="#main-content" class="skip-link">
 			Zum Hauptinhalt springen

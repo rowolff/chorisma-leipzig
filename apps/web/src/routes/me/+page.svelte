@@ -216,11 +216,13 @@
 						{avatarError}
 					</p>
 				{/if}
-				{#if avatarMessage}
-					<p role="status" class="text-xs font-medium text-[var(--color-success)]">
-						{avatarMessage}
-					</p>
-				{/if}
+				<p
+					role="status"
+					aria-live="polite"
+					class={avatarMessage ? 'text-xs font-medium text-[var(--color-success)]' : 'sr-only'}
+				>
+					{avatarMessage ?? ''}
+				</p>
 			</div>
 		</section>
 
@@ -305,11 +307,13 @@
 					{statusError}
 				</p>
 			{/if}
-			{#if statusMessage}
-				<p role="status" class="text-sm font-medium text-[var(--color-success)]">
-					{statusMessage}
-				</p>
-			{/if}
+			<p
+				role="status"
+				aria-live="polite"
+				class={statusMessage ? 'text-sm font-medium text-[var(--color-success)]' : 'sr-only'}
+			>
+				{statusMessage ?? ''}
+			</p>
 
 			<button
 				type="submit"
@@ -387,11 +391,13 @@
 					{passwordError}
 				</p>
 			{/if}
-			{#if passwordMessage}
-				<p role="status" class="text-sm font-medium text-[var(--color-success)]">
-					{passwordMessage}
-				</p>
-			{/if}
+			<p
+				role="status"
+				aria-live="polite"
+				class={passwordMessage ? 'text-sm font-medium text-[var(--color-success)]' : 'sr-only'}
+			>
+				{passwordMessage ?? ''}
+			</p>
 
 			<button
 				type="submit"

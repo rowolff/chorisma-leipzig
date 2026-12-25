@@ -70,18 +70,25 @@
 		</div>
 	</div>
 
-	{#if loading}
-		<p role="status" class="text-sm text-[var(--color-ink-muted)]">Lade Mitglieder …</p>
-	{:else if members.length === 0}
-		<p role="status" class="text-sm text-[var(--color-ink-muted)]">
+	<p
+		role="status"
+		aria-live="polite"
+		class={loading || members.length === 0
+			? 'text-sm text-[var(--color-ink-muted)]'
+			: 'text-xs text-[var(--color-ink-muted)]'}
+	>
+		{#if loading}
+			Lade Mitglieder …
+		{:else if members.length === 0}
 			Keine passenden Mitglieder gefunden.
-		</p>
-	{:else}
-		<p role="status" class="text-xs text-[var(--color-ink-muted)]">
+		{:else}
 			{members.length} {members.length === 1 ? 'Mitglied' : 'Mitglieder'} angezeigt
 			{#if voiceFilter} in {voiceFilter}{/if}
 			{#if searchQuery.trim()} für „{searchQuery.trim()}“{/if}.
-		</p>
+		{/if}
+	</p>
+
+	{#if !loading && members.length > 0}
 		<ul
 			role="list"
 			class="border border-[var(--color-border)] divide-y divide-[var(--color-border)] list-none m-0 p-0"

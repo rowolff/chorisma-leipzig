@@ -220,6 +220,7 @@
 				<div
 					id="rehearsal-tabpanel"
 					role="tabpanel"
+					tabindex="0"
 					aria-labelledby="tab-{activeTab}"
 					class="border border-[var(--color-border)] divide-y divide-[var(--color-border)] bg-[var(--color-canvas)]"
 				>
