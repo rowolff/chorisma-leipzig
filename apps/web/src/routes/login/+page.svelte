@@ -2,6 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { signInWithEmail } from '$lib/api/auth';
+	import PasswordInput from '$lib/components/PasswordInput.svelte';
 	import { sessionStore } from '$lib/state/session.svelte';
 
 	let email = $state('');
@@ -87,13 +88,11 @@
 				<label for="password" class="block text-sm font-semibold mb-1">
 					Passwort
 				</label>
-				<input
+				<PasswordInput
 					id="password"
-					type="password"
 					required
 					autocomplete="current-password"
 					bind:value={password}
-					class="w-full min-h-[44px] px-3 bg-[var(--color-surface)] border border-[var(--color-border-strong)] text-[var(--color-ink)]"
 				/>
 			</div>
 

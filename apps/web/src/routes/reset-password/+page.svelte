@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { resetPassword } from '$lib/api/auth';
+	import PasswordInput from '$lib/components/PasswordInput.svelte';
 
 	const token = $derived(page.url.searchParams.get('token') ?? '');
 	let password = $state('');
@@ -70,26 +71,24 @@
 					<label for="new-pw" class="block text-sm font-semibold mb-1">
 						Neues Passwort (mind. 10 Zeichen)
 					</label>
-					<input
+					<PasswordInput
 						id="new-pw"
-						type="password"
 						required
-						minlength="10"
+						minlength={10}
+						autocomplete="new-password"
 						bind:value={password}
-						class="w-full min-h-[44px] px-3 bg-[var(--color-surface)] border border-[var(--color-border-strong)]"
 					/>
 				</div>
 				<div>
 					<label for="new-pw2" class="block text-sm font-semibold mb-1">
 						Passwort wiederholen
 					</label>
-					<input
+					<PasswordInput
 						id="new-pw2"
-						type="password"
 						required
-						minlength="10"
+						minlength={10}
+						autocomplete="new-password"
 						bind:value={passwordRepeat}
-						class="w-full min-h-[44px] px-3 bg-[var(--color-surface)] border border-[var(--color-border-strong)]"
 					/>
 				</div>
 				<button
