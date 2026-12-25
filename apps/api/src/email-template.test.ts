@@ -76,6 +76,50 @@ describe('email-template (XSS-sicheres CHORisma HTML-E-Mail-Layout)', () => {
         expect(html).toContain('</a>).');
     });
 
+    it('behandelt Link-Labels mit Fett/Code, balancierte Klammern, Emphasis-URLs, Entities und <ol>/<blockquote>/<hr>', () => {
+        const html = renderMarkdownForEmailHtml(
+            [
+                '[**Fett** mit `Code`](https://example.test/?q=&quot;)',
+                'Direkt danach: https://example.test/path`inline`',
+                'Hervorgehoben: **https://example.test/program**',
+                'Balancierte Klammern: (https://example.test/wiki/Programm_(2026)).',
+                '',
+                '> Wichtiger Hinweis für die Probe',
+                '',
+                '1. Erster Punkt',
+                '1. Zweiter Punkt',
+                '',
+                '---',
+            ].join('\n'),
+        );
+
+        // Keine doppelte Entity-Decodierung (&quot; bleibt wörtlich in Query)
+        expect(html).toContain('href="https://example.test/?q=&amp;quot;"');
+        // Link-Label behält Fett-Formatierung und aufgelösten Code-Span (kein PH0!)
+        expect(html).toContain('<strong>Fett</strong> mit <code ');
+        expect(html).not.toContain('PH0');
+        // Inline-Code direkt hinter URL fließt nicht in die URL
+        expect(html).toContain('href="https://example.test/path"');
+        expect(html).toContain('>inline</code>');
+        // Fett um nackte URL trennt ** sauber ab
+        expect(html).toContain(
+            '<strong><a href="https://example.test/program"',
+        );
+        expect(html).not.toContain('/program**');
+        // Balancierte Klammern bleiben Teil der URL, äußere Klammer & Punkt bleiben draußen
+        expect(html).toContain(
+            '(<a href="https://example.test/wiki/Programm_(2026)"',
+        );
+        expect(html).toContain('Programm_(2026)</a>).');
+        // Blockquote, geordnete Liste & Trennlinie
+        expect(html).toContain('<blockquote ');
+        expect(html).toContain('Wichtiger Hinweis für die Probe</blockquote>');
+        expect(html).toContain('<ol ');
+        expect(html).toContain('Erster Punkt</li>');
+        expect(html).toContain('Zweiter Punkt</li>');
+        expect(html).toContain('<hr ');
+    });
+
     it('baut ein vollständiges CHORisma-HTML-Dokument mit 6-Farben-Leiste, CTA, PDFs und Signatur', () => {
         const html = renderChorismaEmailHtml({
             preheader: 'Konzertprogramm & Infos',

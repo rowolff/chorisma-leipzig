@@ -30,15 +30,37 @@ export function sanitizeEmailHref(rawUrl: string): string | null {
     }
 }
 
+const HTML_ENTITY_DECODE_MAP: Record<string, string> = {
+    '&amp;': '&',
+    '&quot;': '"',
+    '&#39;': "'",
+    '&lt;': '<',
+    '&gt;': '>',
+};
+
 function unescapeHtmlEntitiesForUrl(escapedUrl: string): string {
-    return escapedUrl
-        .replace(/&amp;/g, '&')
-        .replace(/&#39;/g, "'")
-        .replace(/&quot;/g, '"');
+    return escapedUrl.replace(
+        /&(amp|quot|#39|lt|gt);/g,
+        (entity) => HTML_ENTITY_DECODE_MAP[entity] ?? entity,
+    );
 }
 
 function renderLinkTag(href: string, labelHtml: string): string {
     return `<a href="${escapeHtml(href)}" style="color: #336799; text-decoration: underline; word-break: break-word;">${labelHtml}</a>`;
+}
+
+function applyEmphasis(text: string): string {
+    return text
+        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+        .replace(/(?<!\*)\*([^*]+)\*(?!\*)/g, '<em>$1</em>');
+}
+
+function countChar(str: string, ch: string): number {
+    let count = 0;
+    for (let i = 0; i < str.length; i += 1) {
+        if (str[i] === ch) count += 1;
+    }
+    return count;
 }
 
 /**
@@ -51,6 +73,11 @@ function renderInlineEmailMarkdown(rawLine: string): string {
         const idx = placeholders.push(html) - 1;
         return `\u0000PH${idx}\u0000`;
     };
+    const restorePlaceholders = (input: string): string =>
+        input.replace(
+            /\u0000PH(\d+)\u0000/g,
+            (_match, idx: string) => placeholders[Number(idx)] ?? '',
+        );
 
     let text = escapeHtml(rawLine);
 
@@ -63,21 +90,22 @@ function renderInlineEmailMarkdown(rawLine: string): string {
 
     // 2. Explizite Markdown-Links [Text](https://...)
     text = text.replace(
-        /\[([^\]]+)\]\(([^)\s]+)\)/g,
+        /\[([^\]]+)\]\(([^)\s\u0000]+)\)/g,
         (_match, label: string, escapedUrl: string) => {
             const safeHref = sanitizeEmailHref(
                 unescapeHtmlEntitiesForUrl(escapedUrl),
             );
             if (!safeHref) return label;
-            return stash(renderLinkTag(safeHref, label));
+            const formattedLabel = restorePlaceholders(applyEmphasis(label));
+            return stash(renderLinkTag(safeHref, formattedLabel));
         },
     );
 
     // 3. Rohe URLs (https://... / http://...) automatisch klickbar machen
     text = text.replace(
-        /\bhttps?:\/\/[^\s<>"']+/g,
+        /\bhttps?:\/\/[^\s<>"'\u0000]+/g,
         (rawMatch: string) => {
-            // Nachgestellte HTML-Entities (&quot;, &#39;, &lt;, &gt;) und Satzzeichen abtrennen
+            // Nachgestellte HTML-Entities, Emphasis-Marker (*), unbalancierte Klammern & Satzzeichen abtrennen
             let urlPart = rawMatch;
             let trailing = '';
             while (true) {
@@ -88,7 +116,23 @@ function renderInlineEmailMarkdown(rawLine: string): string {
                     continue;
                 }
                 if (
-                    /[.,:!?)\]“”„«»’]$/.test(urlPart) ||
+                    urlPart.endsWith(')') &&
+                    countChar(urlPart, ')') > countChar(urlPart, '(')
+                ) {
+                    trailing = ')' + trailing;
+                    urlPart = urlPart.slice(0, -1);
+                    continue;
+                }
+                if (
+                    urlPart.endsWith(']') &&
+                    countChar(urlPart, ']') > countChar(urlPart, '[')
+                ) {
+                    trailing = ']' + trailing;
+                    urlPart = urlPart.slice(0, -1);
+                    continue;
+                }
+                if (
+                    /[.,:!?*“”„«»’]$/.test(urlPart) ||
                     (urlPart.endsWith(';') && !urlPart.endsWith('&amp;'))
                 ) {
                     trailing = urlPart.slice(-1) + trailing;
@@ -112,24 +156,23 @@ function renderInlineEmailMarkdown(rawLine: string): string {
     );
 
     // 5. Fett (**...**) & Kursiv (*...*)
-    text = text.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-    text = text.replace(/(?<!\*)\*([^*]+)\*(?!\*)/g, '<em>$1</em>');
+    text = applyEmphasis(text);
 
     // 6. Platzhalter wieder einsetzen
-    return text.replace(
-        /\u0000PH(\d+)\u0000/g,
-        (_match, idx: string) => placeholders[Number(idx)] ?? '',
-    );
+    return restorePlaceholders(text);
 }
 
 /**
  * Escape-first Markdown-zu-HTML-Konverter für E-Mail-Clients (ohne externe CSS-Klassen).
+ * Unterstützt Überschriften, Aufzählungen, nummerierte Listen, Zitate, Trennlinien und Inline-Formatierung.
  */
 export function renderMarkdownForEmailHtml(markdown: string): string {
     const lines = markdown.replace(/\r\n?/g, '\n').split('\n');
     const blocks: string[] = [];
     let paragraphLines: string[] = [];
-    let listItems: string[] = [];
+    let unorderedItems: string[] = [];
+    let orderedItems: string[] = [];
+    let quoteLines: string[] = [];
 
     const flushParagraph = () => {
         if (paragraphLines.length === 0) return;
@@ -142,9 +185,9 @@ export function renderMarkdownForEmailHtml(markdown: string): string {
         paragraphLines = [];
     };
 
-    const flushList = () => {
-        if (listItems.length === 0) return;
-        const itemsHtml = listItems
+    const flushUnorderedList = () => {
+        if (unorderedItems.length === 0) return;
+        const itemsHtml = unorderedItems
             .map(
                 (item) =>
                     `<li style="margin: 0 0 6px 0; font-family: ${FONT_STACK}; font-size: 15px; line-height: 1.6; color: #1e2529;">${renderInlineEmailMarkdown(item)}</li>`,
@@ -153,22 +196,60 @@ export function renderMarkdownForEmailHtml(markdown: string): string {
         blocks.push(
             `<ul style="margin: 0 0 16px 0; padding-left: 22px;">${itemsHtml}</ul>`,
         );
-        listItems = [];
+        unorderedItems = [];
+    };
+
+    const flushOrderedList = () => {
+        if (orderedItems.length === 0) return;
+        const itemsHtml = orderedItems
+            .map(
+                (item) =>
+                    `<li style="margin: 0 0 6px 0; font-family: ${FONT_STACK}; font-size: 15px; line-height: 1.6; color: #1e2529;">${renderInlineEmailMarkdown(item)}</li>`,
+            )
+            .join('');
+        blocks.push(
+            `<ol style="margin: 0 0 16px 0; padding-left: 22px;">${itemsHtml}</ol>`,
+        );
+        orderedItems = [];
+    };
+
+    const flushQuote = () => {
+        if (quoteLines.length === 0) return;
+        const inner = quoteLines
+            .map((line) => renderInlineEmailMarkdown(line))
+            .join('<br />');
+        blocks.push(
+            `<blockquote style="margin: 0 0 16px 0; padding: 10px 14px; background-color: #f7f8f8; border-left: 4px solid #3398cc; font-family: ${FONT_STACK}; font-size: 15px; line-height: 1.6; color: #4c5769;">${inner}</blockquote>`,
+        );
+        quoteLines = [];
+    };
+
+    const flushAll = () => {
+        flushParagraph();
+        flushUnorderedList();
+        flushOrderedList();
+        flushQuote();
     };
 
     for (const rawLine of lines) {
         const trimmed = rawLine.trim();
 
         if (!trimmed) {
-            flushParagraph();
-            flushList();
+            flushAll();
+            continue;
+        }
+
+        if (/^---+$/.test(trimmed)) {
+            flushAll();
+            blocks.push(
+                '<hr style="margin: 18px 0; border: 0; border-top: 1px solid #dce2e3;" />',
+            );
             continue;
         }
 
         const headingMatch = /^(#{1,3})\s+(.+)$/.exec(trimmed);
         if (headingMatch) {
-            flushParagraph();
-            flushList();
+            flushAll();
             const level = headingMatch[1]!.length;
             const tag = level <= 2 ? 'h2' : 'h3';
             const fontSize = level === 1 ? '20px' : level === 2 ? '18px' : '16px';
@@ -178,19 +259,39 @@ export function renderMarkdownForEmailHtml(markdown: string): string {
             continue;
         }
 
-        const listMatch = /^[-*•]\s+(.+)$/.exec(trimmed);
-        if (listMatch) {
+        if (trimmed.startsWith('>')) {
             flushParagraph();
-            listItems.push(listMatch[1]!);
+            flushUnorderedList();
+            flushOrderedList();
+            quoteLines.push(trimmed.replace(/^>\s?/, ''));
             continue;
         }
 
-        flushList();
+        const unorderedMatch = /^[-*•]\s+(.+)$/.exec(trimmed);
+        if (unorderedMatch) {
+            flushParagraph();
+            flushOrderedList();
+            flushQuote();
+            unorderedItems.push(unorderedMatch[1]!);
+            continue;
+        }
+
+        const orderedMatch = /^\d+\.\s+(.+)$/.exec(trimmed);
+        if (orderedMatch) {
+            flushParagraph();
+            flushUnorderedList();
+            flushQuote();
+            orderedItems.push(orderedMatch[1]!);
+            continue;
+        }
+
+        flushUnorderedList();
+        flushOrderedList();
+        flushQuote();
         paragraphLines.push(trimmed);
     }
 
-    flushParagraph();
-    flushList();
+    flushAll();
 
     return blocks.join('\n');
 }

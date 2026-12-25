@@ -159,8 +159,11 @@
 					Newsfeed-Benachrichtigungen nutzen wir im Produktivbetrieb den europäischen Anbieter
 					<strong>Brevo (Sendinblue SAS, Paris, Frankreich)</strong> auf Grundlage eines AVV nach
 					Art. 28 DSGVO. Newsfeed-E-Mails werden stets als datenschutzfreundliche Einzel-E-Mails
-					(ohne offene Empfängerlisten/BCC) zugestellt; Antworten gehen an
-					<a href="mailto:{IMPRINT_INFO.email}">{IMPRINT_INFO.email}</a>.
+					(ohne offene Empfängerlisten/BCC) zugestellt; Antworten an
+					<code>news@chorisma-leipzig.app</code> werden über
+					<strong>Cloudflare Email Routing</strong> (ohne dauerhafte E-Mail-Speicherung bei
+					Cloudflare) automatisch an das Vorstandspostfach
+					<a href="mailto:{IMPRINT_INFO.email}">{IMPRINT_INFO.email}</a> weitergeleitet.
 				</li>
 				<li>
 					<strong class="text-[var(--color-ink)]">Sicherheits-Protokollierung (Audit-Log):</strong>
