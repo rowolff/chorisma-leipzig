@@ -68,7 +68,6 @@ export function createAuth(env: Env, dbOverride?: ReturnType<typeof createDb>) {
                         'Falls du das nicht warst, ignoriere diese Nachricht einfach.',
                     ].join('\n'),
                     html: renderChorismaEmailHtml({
-                        preheader: 'Link zum Zurücksetzen deines Passworts für die CHORisma-App',
                         eyebrow: 'CHORisma Leipzig e.V. · Passwort zurücksetzen',
                         headline: 'Neues Passwort festlegen',
                         greeting,
