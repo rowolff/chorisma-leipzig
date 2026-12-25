@@ -79,6 +79,22 @@ Die Anwendung löst die bisherige Google-Sheets-Mitgliederverwaltung ab und wird
   - **Supply Chain:** `.github/dependabot.yml` (npm, GitHub Actions, OpenTofu) sowie `pnpm audit --prod --audit-level=high` in CI; `/datenschutz` auf Version `2026-12-v2` (inkl. Cloudflare R2 EU & Brevo EU) aktualisiert.
 - **Manuelle Governance-Checkliste vor dem ersten Production-Deploy:** GitHub Branch Protection auf `main`, Environment Protection (`production` mit Required Reviewer), getrennte Cloudflare-API-Tokens für Staging vs. Production, Brevo-Secret `EMAIL_API_KEY` für Production, 2FA im Cloudflare- & GitHub-Account, optional später TOTP-2FA für `board`/`admin`.
 
+### Phase 2.5 – Staging-Feedback, News-Forum, Profilbilder & Barrierefreiheit (geplant, je Punkt ein Feature-Branch)
+1. **Kanonische Domain für Einladungslinks & QR-Codes (`feat/p2.5-canonical-urls`):**
+   - `APP_URL` in Staging auf `https://staging.chorisma-leipzig.app` umstellen (analog zu Production `https://chorisma-leipzig.app`), damit Einladungen, QR-Check-in-Codes und E-Mail-Links immer auf der kanonischen Domain mit aktivem Session-Cookie landen (kein erneutes Login nach QR-Scan). Optionaler Redirect von `*.pages.dev` auf die kanonische Custom Domain.
+2. **Passwort-Anzeigen-Toggle (`feat/p2.5-password-toggle`):**
+   - Barrierefreie `PasswordInput`-Komponente mit Ein-/Ausblenden-Toggle an allen Passwortfeldern (`/login`, `/invite`, `/reset-password`, `/me`).
+3. **Startseite (Top 5 News) + eigener News-Forumsbereich mit Kommentaren, Suche & Forenregeln (`feat/p2.5-news-forum`):**
+   - Startseite `/` zeigt kompakt die neuesten 5 News-Beiträge (ohne Filter) inkl. Kommentarzähler und Link zum News-Bereich.
+   - Neuer Bereich `/news` (paginierte Liste, Standard 10 pro Seite, einfache Stichwortsuche, Kommentarzähler) und Detailansicht `/news/[id]` mit vollständigem Beitrag, PDF-Anhängen und Kommentarfunktion (`news_comments` via Drizzle-Migration).
+   - Mitglieder können Kommentare schreiben und eigene Kommentare bearbeiten (sowie optional löschen); `board` (Vereinsleitung) & `admin` können Kommentare moderieren (verbergen mit Hinweis-Platzhalter oder endgültig löschen, protokolliert im Audit-Log).
+   - Eigene Forenregeln / Nutzungsbedingungen (`/nutzungsbedingungen`, im Footer & am Kommentarformular verlinkt, inkl. kurzer Ergänzung in `/datenschutz`).
+4. **Profilbilder mit leichtgewichtiger Image-Pipeline (`feat/p2.5-profile-avatars`):**
+   - Mitglieder laden unter `/me` ihr Profilbild hoch (und können es jederzeit löschen).
+   - Client-seitiger quadratischer Zuschnitt + Skalierung auf `256×256 px` in WebP/JPEG (entfernt automatisch EXIF-/GPS-Daten, ~15–35 KB) kombiniert mit serverseitiger Magic-Byte- & Größenprüfung (max. 512 KB), Speicherung in Cloudflare R2 (EU) unter `avatars/` und auth-geschützter Auslieferung für Mitglieder (Anzeige im Verzeichnis `/directory`, Profil `/me` und neben News-Kommentaren).
+5. **Barrierefreiheit / Screenreader-Audit (`feat/p2.5-a11y`):**
+   - Systematische Prüfung & Optimierung aller Ansichten für Screenreader (VoiceOver, NVDA, TalkBack) und Tastaturbedienung: Skip-Link, Landmarks, Überschriften-Hierarchie, `aria-current`, Route-Wechsel-Ansage, `aria-live`-Statusmeldungen, Modal-Fokus-Trap, eindeutige Button- & Tabellen-Labels sowie saubere `alt`-Attribute.
+
 ### Phase 3 – Probenlager-Verwaltung
 - Eigene Tabellen (`camps`, `camp_registrations`, `camp_rides`, `camp_ride_passengers`, `camp_rooms`) verknüpft mit `members.id`.
 - Anmeldungen, automatische Kostenberechnung nach Tarif, Fahrer-/Mitfahrbörse (wer bietet Plätze an, wer fährt wo mit), Zimmerbelegung und Zahlungsstatus.
