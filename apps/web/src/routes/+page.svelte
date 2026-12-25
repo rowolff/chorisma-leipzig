@@ -113,8 +113,8 @@
 			});
 	});
 
-	async function updateRsvp(status: 'attending' | 'excused') {
-		if (!nextRehearsal) return;
+	async function updateRsvp(status: 'attending' | 'excused'): Promise<boolean> {
+		if (!nextRehearsal) return false;
 		rsvpBusy = true;
 		rsvpFeedback = null;
 		try {
@@ -135,9 +135,11 @@
 				status === 'attending'
 					? 'Deine Zusage wurde gespeichert.'
 					: 'Deine Abmeldung wurde gespeichert.';
+			return true;
 		} catch (err) {
 			rsvpFeedback =
 				err instanceof Error ? err.message : 'Speichern fehlgeschlagen.';
+			return false;
 		} finally {
 			rsvpBusy = false;
 		}
@@ -237,9 +239,9 @@
 						<button
 							type="button"
 							disabled={rsvpBusy}
-							onclick={() => {
-								showNoteInput = false;
-								void updateRsvp('attending');
+							onclick={async () => {
+								const ok = await updateRsvp('attending');
+								if (ok) showNoteInput = false;
 							}}
 							class="min-h-[40px] px-3.5 text-xs sm:text-sm font-semibold cursor-pointer transition-colors {nextRehearsal.myRsvpStatus === 'attending'
 								? 'bg-[var(--color-success)] text-white'
@@ -286,8 +288,8 @@
 							type="button"
 							disabled={rsvpBusy}
 							onclick={async () => {
-								await updateRsvp('excused');
-								showNoteInput = false;
+								const ok = await updateRsvp('excused');
+								if (ok) showNoteInput = false;
 							}}
 							class="min-h-[40px] px-4 text-xs font-semibold bg-[var(--color-warning-bg)] text-[var(--color-warning)] border border-[var(--color-warning)] cursor-pointer shrink-0"
 						>
