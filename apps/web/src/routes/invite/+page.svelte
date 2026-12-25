@@ -101,9 +101,9 @@
 		<h1 class="text-2xl font-bold mb-4">Zugang aktivieren</h1>
 
 		{#if loading}
-			<p class="text-sm text-[var(--color-ink-muted)]">Prüfe Einladungslink …</p>
+			<p role="status" class="text-sm text-[var(--color-ink-muted)]">Prüfe Einladungslink …</p>
 		{:else if activatedEmail}
-			<div class="p-4 bg-[var(--color-success-bg)] text-[var(--color-success)] text-sm space-y-2">
+			<div role="status" class="p-4 bg-[var(--color-success-bg)] text-[var(--color-success)] text-sm space-y-2">
 				<p class="font-semibold">Dein Zugang wurde erfolgreich aktiviert!</p>
 				<p>
 					Du kannst dich jetzt mit <strong>{activatedEmail}</strong> anmelden.
@@ -184,8 +184,13 @@
 					/>
 					<span>
 						Ich habe die
-						<a href="/datenschutz" target="_blank" class="font-semibold underline">
-							Datenschutzerklärung
+						<a
+							href="/datenschutz"
+							target="_blank"
+							rel="noopener noreferrer"
+							class="font-semibold underline"
+						>
+							Datenschutzerklärung<span class="sr-only"> (öffnet in neuem Tab)</span>
 						</a>
 						zur Kenntnis genommen.
 					</span>

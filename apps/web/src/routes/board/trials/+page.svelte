@@ -137,6 +137,7 @@
 			<input
 				type="text"
 				required
+				aria-label="Vorname"
 				bind:value={newFirstName}
 				placeholder="Vorname *"
 				class="min-h-[42px] px-3 bg-white border border-[var(--color-border-strong)] text-sm"
@@ -144,6 +145,7 @@
 			<input
 				type="text"
 				required
+				aria-label="Nachname"
 				bind:value={newLastName}
 				placeholder="Nachname *"
 				class="min-h-[42px] px-3 bg-white border border-[var(--color-border-strong)] text-sm"
@@ -160,12 +162,14 @@
 			</select>
 			<input
 				type="email"
+				aria-label="E-Mail-Adresse (optional)"
 				bind:value={newEmail}
 				placeholder="E-Mail (für späteren Invite)"
 				class="min-h-[42px] px-3 bg-white border border-[var(--color-border-strong)] text-sm"
 			/>
 			<input
 				type="tel"
+				aria-label="Telefonnummer (optional)"
 				bind:value={newPhone}
 				placeholder="Telefon"
 				class="min-h-[42px] px-3 bg-white border border-[var(--color-border-strong)] text-sm"
@@ -181,7 +185,7 @@
 	</form>
 
 	{#if feedback}
-		<div class="p-4 bg-[var(--color-success-bg)] text-[var(--color-success)] text-sm space-y-2">
+		<div role="status" class="p-4 bg-[var(--color-success-bg)] text-[var(--color-success)] text-sm space-y-2">
 			<p class="font-semibold">{feedback}</p>
 			{#if createdInviteUrl}
 				<p class="text-xs break-all">
@@ -191,7 +195,7 @@
 		</div>
 	{/if}
 	{#if error}
-		<div class="p-3 bg-[var(--color-danger-bg)] text-[var(--color-danger)] text-sm">
+		<div role="alert" class="p-3 bg-[var(--color-danger-bg)] text-[var(--color-danger)] text-sm">
 			{error}
 		</div>
 	{/if}
@@ -233,7 +237,7 @@
 
 						<div class="flex flex-wrap items-center gap-2">
 							<select
-								aria-label="Schnupper-Status"
+								aria-label="Schnupper-Status für {t.firstName} {t.lastName}"
 								value={t.status}
 								onchange={(e) =>
 									handleStatusChange(
@@ -251,6 +255,8 @@
 							</select>
 							<button
 								type="button"
+								aria-expanded={promotingId === t.id}
+								aria-label="Vollaufnahme für {t.firstName} {t.lastName} vorbereiten"
 								onclick={() =>
 									(promotingId = promotingId === t.id ? null : t.id)}
 								class="min-h-[40px] px-3.5 text-xs font-semibold bg-[var(--color-success)] text-white cursor-pointer"

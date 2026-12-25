@@ -36,7 +36,7 @@
 		</p>
 
 		{#if sent}
-			<div class="p-4 bg-[var(--color-success-bg)] text-[var(--color-success)] text-sm">
+			<div role="status" class="p-4 bg-[var(--color-success-bg)] text-[var(--color-success)] text-sm">
 				Falls ein Konto für <strong>{email}</strong> existiert, wurde ein
 				Reset-Link versendet (im lokalen Modus in der API-Konsole sichtbar).
 			</div>
@@ -59,6 +59,7 @@
 						id="reset-email"
 						type="email"
 						required
+						autocomplete="email"
 						bind:value={email}
 						class="w-full min-h-[44px] px-3 bg-[var(--color-surface)] border border-[var(--color-border-strong)]"
 					/>

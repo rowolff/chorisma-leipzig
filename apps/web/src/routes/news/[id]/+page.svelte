@@ -280,7 +280,7 @@
 	{/if}
 
 	{#if loading && !post}
-		<p class="text-sm text-[var(--color-ink-muted)] py-6">Lade Beitrag …</p>
+		<p role="status" class="text-sm text-[var(--color-ink-muted)] py-6">Lade Beitrag …</p>
 	{:else if post}
 		<article
 			class="border border-[var(--color-border)] bg-[var(--color-canvas)] p-5 sm:p-6"
@@ -331,6 +331,7 @@
 								<span class="text-[var(--color-ink-muted)] font-normal">
 									({formatFileSize(att.sizeBytes)})
 								</span>
+								<span class="sr-only"> (öffnet in neuem Tab)</span>
 							</a>
 						{/each}
 					</div>
@@ -354,8 +355,9 @@
 					Noch keine Kommentare – starte gerne die Diskussion!
 				</p>
 			{:else}
-				<div class="space-y-3">
+				<ol class="space-y-3 list-none m-0 p-0">
 					{#each comments as comment (comment.id)}
+						<li>
 						<article
 							class="border border-[var(--color-border)] p-4 {comment.isHidden
 								? 'bg-[var(--color-surface)]'
@@ -384,6 +386,7 @@
 									{#if comment.isOwn && !comment.isHidden}
 										<button
 											type="button"
+											aria-label="Kommentar von {comment.authorName} bearbeiten"
 											onclick={() => startEdit(comment)}
 											class="text-[var(--color-primary)] font-semibold hover:underline cursor-pointer bg-transparent border-0 p-0"
 										>
@@ -395,6 +398,7 @@
 											<button
 												type="button"
 												disabled={moderating}
+												aria-label="Kommentar von {comment.authorName} wieder einblenden"
 												onclick={() => handleToggleVisibility(comment.id, false)}
 												class="text-[var(--color-success)] font-semibold hover:underline cursor-pointer bg-transparent border-0 p-0"
 											>
@@ -403,6 +407,7 @@
 										{:else}
 											<button
 												type="button"
+												aria-label="Kommentar von {comment.authorName} verbergen"
 												onclick={() => startHide(comment)}
 												class="text-[var(--color-warning)] font-semibold hover:underline cursor-pointer bg-transparent border-0 p-0"
 											>
@@ -413,6 +418,7 @@
 									{#if comment.isOwn || canModerate}
 										<button
 											type="button"
+											aria-label="Kommentar von {comment.authorName} löschen"
 											onclick={() => handleDeleteComment(comment)}
 											class="text-[var(--color-danger)] font-semibold hover:underline cursor-pointer bg-transparent border-0 p-0"
 										>
@@ -510,8 +516,9 @@
 								</form>
 							{/if}
 						</article>
+						</li>
 					{/each}
-				</div>
+				</ol>
 			{/if}
 
 			<!-- Neuer Kommentar -->
@@ -527,11 +534,15 @@
 					rows="3"
 					required
 					maxlength="2000"
+					aria-describedby="new-comment-hint"
 					bind:value={newCommentBody}
 					placeholder="Deine Rückmeldung oder Frage zu diesem Beitrag …"
 					class="w-full p-3 text-sm bg-[var(--color-surface)] border border-[var(--color-border-strong)]"
 				></textarea>
-				<div class="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--color-ink-muted)]">
+				<div
+					id="new-comment-hint"
+					class="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--color-ink-muted)]"
+				>
 					<span>
 						Mit dem Absenden gelten unsere
 						<a href="/nutzungsbedingungen" class="font-semibold underline">

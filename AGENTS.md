@@ -79,7 +79,7 @@ Die Anwendung löst die bisherige Google-Sheets-Mitgliederverwaltung ab und wird
   - **Supply Chain:** `.github/dependabot.yml` (npm, GitHub Actions, OpenTofu) sowie `pnpm audit --prod --audit-level=high` in CI; `/datenschutz` auf Version `2026-12-v2` (inkl. Cloudflare R2 EU & Brevo EU) aktualisiert.
 - **Manuelle Governance-Checkliste vor dem ersten Production-Deploy:** GitHub Branch Protection auf `main`, Environment Protection (`production` mit Required Reviewer), getrennte Cloudflare-API-Tokens für Staging vs. Production, Brevo-Secret `EMAIL_API_KEY` für Production, 2FA im Cloudflare- & GitHub-Account, optional später TOTP-2FA für `board`/`admin`.
 
-### Phase 2.5 – Staging-Feedback, News-Forum, Profilbilder & Barrierefreiheit (geplant, je Punkt ein Feature-Branch)
+### Phase 2.5 – Staging-Feedback, News-Forum, Profilbilder & Barrierefreiheit (**umgesetzt**)
 1. **Kanonische Domain für Einladungslinks & QR-Codes (`feat/p2.5-canonical-urls`):**
    - `APP_URL` in Staging auf `https://staging.chorisma-leipzig.app` umstellen (analog zu Production `https://chorisma-leipzig.app`), damit Einladungen, QR-Check-in-Codes und E-Mail-Links immer auf der kanonischen Domain mit aktivem Session-Cookie landen (kein erneutes Login nach QR-Scan). Optionaler Redirect von `*.pages.dev` auf die kanonische Custom Domain.
 2. **Passwort-Anzeigen-Toggle (`feat/p2.5-password-toggle`):**

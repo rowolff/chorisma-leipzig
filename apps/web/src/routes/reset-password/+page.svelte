@@ -47,7 +47,7 @@
 		<h1 class="text-2xl font-bold mb-4">Neues Passwort festlegen</h1>
 
 		{#if done}
-			<div class="p-4 bg-[var(--color-success-bg)] text-[var(--color-success)] text-sm">
+			<div role="status" class="p-4 bg-[var(--color-success-bg)] text-[var(--color-success)] text-sm">
 				Dein Passwort wurde aktualisiert.
 			</div>
 			<a

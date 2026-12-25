@@ -102,12 +102,12 @@
 	</div>
 
 	{#if feedback}
-		<div class="p-3 bg-[var(--color-success-bg)] text-[var(--color-success)] text-sm">
+		<div role="status" class="p-3 bg-[var(--color-success-bg)] text-[var(--color-success)] text-sm">
 			{feedback}
 		</div>
 	{/if}
 	{#if error}
-		<div class="p-3 bg-[var(--color-danger-bg)] text-[var(--color-danger)] text-sm">
+		<div role="alert" class="p-3 bg-[var(--color-danger-bg)] text-[var(--color-danger)] text-sm">
 			{error}
 		</div>
 	{/if}
@@ -158,6 +158,7 @@
 					<div class="flex flex-col sm:flex-row gap-2">
 						<input
 							type="text"
+							aria-label="Vorstands-Notiz für {item.firstName} {item.lastName}"
 							bind:value={draftNotes[item.memberId]}
 							placeholder="Vorstands-Notiz (z. B. am TT.MM. angeschrieben, Rückmeldung offen)"
 							class="flex-1 min-h-[42px] px-3 text-sm bg-[var(--color-surface)] border border-[var(--color-border-strong)]"
@@ -165,6 +166,7 @@
 						<button
 							type="button"
 							disabled={savingId === item.memberId}
+							aria-label="Notiz für {item.firstName} {item.lastName} speichern"
 							onclick={() => handleSaveNote(item.memberId)}
 							class="min-h-[42px] px-4 text-xs font-semibold bg-[var(--color-primary)] text-white cursor-pointer"
 						>
@@ -184,6 +186,7 @@
 							<button
 								type="button"
 								disabled={savingId === item.memberId}
+								aria-label="{item.firstName} {item.lastName} auf Passiv setzen"
 								onclick={() => handleQuickStatus(item.memberId, 'passive')}
 								class="min-h-[34px] px-3 border border-[var(--color-border-strong)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] text-[var(--color-ink)] font-medium cursor-pointer"
 							>
@@ -192,6 +195,7 @@
 							<button
 								type="button"
 								disabled={savingId === item.memberId}
+								aria-label="Austritt für {item.firstName} {item.lastName} verbuchen"
 								onclick={() => handleQuickStatus(item.memberId, 'left')}
 								class="min-h-[34px] px-3 border border-[var(--color-danger)]/40 bg-[var(--color-danger-bg)] text-[var(--color-danger)] font-medium cursor-pointer"
 							>

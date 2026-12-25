@@ -158,7 +158,7 @@
 				{generating ? 'Erstelle Termine …' : 'Donnerstage generieren'}
 			</button>
 			{#if generatorMessage}
-				<span class="text-sm text-[var(--color-info)] font-medium">
+				<span role="status" class="text-sm text-[var(--color-info)] font-medium">
 					{generatorMessage}
 				</span>
 			{/if}
@@ -166,7 +166,7 @@
 	</form>
 
 	{#if error}
-		<div class="p-3 bg-[var(--color-danger-bg)] text-[var(--color-danger)] text-sm">
+		<div role="alert" class="p-3 bg-[var(--color-danger-bg)] text-[var(--color-danger)] text-sm">
 			{error}
 		</div>
 	{/if}

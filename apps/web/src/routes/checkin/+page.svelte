@@ -47,12 +47,14 @@
 		</p>
 
 		{#if checking}
-			<h1 class="text-2xl font-bold">Check-in läuft …</h1>
-			<p class="text-sm text-[var(--color-ink-muted)]">
-				Deine Anwesenheit wird gerade eingetragen.
-			</p>
+			<div role="status">
+				<h1 class="text-2xl font-bold">Check-in läuft …</h1>
+				<p class="text-sm text-[var(--color-ink-muted)] mt-2">
+					Deine Anwesenheit wird gerade eingetragen.
+				</p>
+			</div>
 		{:else if result}
-			<div class="p-4 bg-[var(--color-success-bg)] text-[var(--color-success)]">
+			<div role="status" class="p-4 bg-[var(--color-success-bg)] text-[var(--color-success)]">
 				<h1 class="text-2xl font-bold">Eingecheckt!</h1>
 				<p class="text-sm mt-1">
 					Schön, dass du da bist, <strong>{sessionStore.user?.name}</strong>!
@@ -80,7 +82,7 @@
 				role="alert"
 				class="p-4 bg-[var(--color-danger-bg)] text-[var(--color-danger)] text-sm"
 			>
-				<p class="font-bold text-base mb-1">Check-in nicht möglich</p>
+				<h1 class="font-bold text-lg text-[var(--color-danger)] mb-1">Check-in nicht möglich</h1>
 				<p>{errorMessage}</p>
 			</div>
 			<div class="flex flex-col gap-2">

@@ -44,33 +44,47 @@
 		</p>
 	</div>
 
-	<div class="grid gap-3 sm:grid-cols-2">
-		<input
-			type="search"
-			bind:value={searchQuery}
-			placeholder="Nach Name suchen …"
-			class="min-h-[44px] px-3 bg-[var(--color-surface)] border border-[var(--color-border-strong)] text-sm"
-		/>
-		<select
-			bind:value={voiceFilter}
-			aria-label="Nach Stimmgruppe filtern"
-			class="min-h-[44px] px-3 bg-[var(--color-surface)] border border-[var(--color-border-strong)] text-sm"
-		>
-			<option value="">Alle Stimmgruppen</option>
-			{#each VOICE_GROUPS as vg}
-				<option value={vg}>{vg}</option>
-			{/each}
-		</select>
+	<div class="grid gap-3 sm:grid-cols-2" role="search" aria-label="Mitglieder filtern">
+		<div>
+			<label for="directory-search" class="sr-only">Nach Name oder Namensschild suchen</label>
+			<input
+				id="directory-search"
+				type="search"
+				bind:value={searchQuery}
+				placeholder="Nach Name suchen …"
+				class="w-full min-h-[44px] px-3 bg-[var(--color-surface)] border border-[var(--color-border-strong)] text-sm"
+			/>
+		</div>
+		<div>
+			<label for="directory-voice" class="sr-only">Nach Stimmgruppe filtern</label>
+			<select
+				id="directory-voice"
+				bind:value={voiceFilter}
+				class="w-full min-h-[44px] px-3 bg-[var(--color-surface)] border border-[var(--color-border-strong)] text-sm"
+			>
+				<option value="">Alle Stimmgruppen</option>
+				{#each VOICE_GROUPS as vg}
+					<option value={vg}>{vg}</option>
+				{/each}
+			</select>
+		</div>
 	</div>
 
 	{#if loading}
-		<p class="text-sm text-[var(--color-ink-muted)]">Lade Mitglieder …</p>
+		<p role="status" class="text-sm text-[var(--color-ink-muted)]">Lade Mitglieder …</p>
 	{:else if members.length === 0}
-		<p class="text-sm text-[var(--color-ink-muted)]">Keine passenden Mitglieder gefunden.</p>
+		<p role="status" class="text-sm text-[var(--color-ink-muted)]">
+			Keine passenden Mitglieder gefunden.
+		</p>
 	{:else}
-		<div class="border border-[var(--color-border)] divide-y divide-[var(--color-border)]">
+		<p role="status" class="text-xs text-[var(--color-ink-muted)]">
+			{members.length} {members.length === 1 ? 'Mitglied' : 'Mitglieder'} angezeigt
+			{#if voiceFilter} in {voiceFilter}{/if}
+			{#if searchQuery.trim()} für „{searchQuery.trim()}“{/if}.
+		</p>
+		<ul class="border border-[var(--color-border)] divide-y divide-[var(--color-border)] list-none m-0 p-0">
 			{#each members as item (item.id)}
-				<div class="p-3.5 flex items-center justify-between gap-3 bg-[var(--color-canvas)]">
+				<li class="p-3.5 flex items-center justify-between gap-3 bg-[var(--color-canvas)]">
 					<div class="flex items-center gap-3 min-w-0">
 						<Avatar
 							name="{item.firstName} {item.lastName}"
@@ -89,10 +103,10 @@
 						</div>
 					</div>
 					<span class="px-2.5 py-1 text-xs font-semibold bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-ink)] shrink-0">
-						{item.voiceGroup ?? '–'}
+						<span class="sr-only">Stimmgruppe: </span>{item.voiceGroup ?? 'Keine Angabe'}
 					</span>
-				</div>
+				</li>
 			{/each}
-		</div>
+		</ul>
 	{/if}
 </div>
