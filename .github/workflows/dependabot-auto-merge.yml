@@ -44,10 +44,10 @@ jobs:
             exit 0
           fi
 
-          # Keine Auto-Merges bei Workflow-Änderungen (Sicherheitsgrenze + GITHUB_TOKEN-Limit)
-          TOUCHES_WORKFLOWS=$(gh api "repos/${REPO}/pulls/${PR_NUMBER}/files" --paginate --jq '[.[].filename | select(startswith(".github/workflows/"))] | length')
-          if [ "$TOUCHES_WORKFLOWS" != "0" ]; then
-            echo "PR #${PR_NUMBER} ändert GitHub Workflows – manuelles Review erforderlich."
+          # Keine Auto-Merges bei Workflow- oder Infrastruktur-Änderungen (immer manuelles Review)
+          SENSITIVE_FILES=$(gh api "repos/${REPO}/pulls/${PR_NUMBER}/files" --paginate --jq '[.[].filename | select(startswith(".github/workflows/") or startswith("infra/"))] | length')
+          if [ "$SENSITIVE_FILES" != "0" ]; then
+            echo "PR #${PR_NUMBER} ändert GitHub Workflows oder infra/ – manuelles Review erforderlich."
             exit 0
           fi
 

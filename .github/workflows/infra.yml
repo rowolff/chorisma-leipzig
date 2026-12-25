@@ -54,6 +54,12 @@ jobs:
       - name: Formatierung prüfen (tofu fmt)
         run: tofu fmt -check -recursive
 
+      - name: OpenTofu validieren (ohne Backend-Secrets für Dependabot-PRs)
+        if: github.event_name == 'pull_request' && github.actor == 'dependabot[bot]'
+        run: |
+          tofu init -backend=false -lockfile=readonly
+          tofu validate
+
       - name: OpenTofu initialisieren (R2 Remote State)
         if: github.event_name != 'pull_request' || github.actor != 'dependabot[bot]'
         run: |
