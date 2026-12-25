@@ -88,9 +88,9 @@ function renderInlineEmailMarkdown(rawLine: string): string {
         ),
     );
 
-    // 2. Explizite Markdown-Links [Text](https://...)
+    // 2. Explizite Markdown-Links [Text](https://...) inkl. balancierter Klammern in der URL
     text = text.replace(
-        /\[([^\]]+)\]\(([^)\s\u0000]+)\)/g,
+        /\[([^\]]+)\]\(((?:[^()\s\u0000]|\([^()\s\u0000]*\))+)\)/g,
         (_match, label: string, escapedUrl: string) => {
             const safeHref = sanitizeEmailHref(
                 unescapeHtmlEntitiesForUrl(escapedUrl),

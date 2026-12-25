@@ -80,6 +80,7 @@ describe('email-template (XSS-sicheres CHORisma HTML-E-Mail-Layout)', () => {
         const html = renderMarkdownForEmailHtml(
             [
                 '[**Fett** mit `Code`](https://example.test/?q=&quot;)',
+                '[Programm](https://example.test/wiki/Programm_(2026))',
                 'Direkt danach: https://example.test/path`inline`',
                 'Hervorgehoben: **https://example.test/program**',
                 'Balancierte Klammern: (https://example.test/wiki/Programm_(2026)).',
@@ -106,7 +107,10 @@ describe('email-template (XSS-sicheres CHORisma HTML-E-Mail-Layout)', () => {
             '<strong><a href="https://example.test/program"',
         );
         expect(html).not.toContain('/program**');
-        // Balancierte Klammern bleiben Teil der URL, äußere Klammer & Punkt bleiben draußen
+        // Balancierte Klammern in explizitem Markdown-Link & in nackter URL
+        expect(html).toContain(
+            '<a href="https://example.test/wiki/Programm_(2026)" style="color: #336799; text-decoration: underline; word-break: break-word;">Programm</a>',
+        );
         expect(html).toContain(
             '(<a href="https://example.test/wiki/Programm_(2026)"',
         );
