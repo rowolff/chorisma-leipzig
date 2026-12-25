@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { formatIsoDateDe } from '@chorisma/shared';
 	import { changeMyPassword, updateMyProfile } from '$lib/api/auth';
+	import PasswordInput from '$lib/components/PasswordInput.svelte';
 	import { sessionStore } from '$lib/state/session.svelte';
 
 	let address = $state('');
@@ -210,13 +211,11 @@
 				<label for="cur-pw" class="block text-sm font-semibold mb-1">
 					Aktuelles Passwort
 				</label>
-				<input
+				<PasswordInput
 					id="cur-pw"
-					type="password"
 					required
 					autocomplete="current-password"
 					bind:value={currentPassword}
-					class="w-full min-h-[44px] px-3 bg-[var(--color-surface)] border border-[var(--color-border-strong)]"
 				/>
 			</div>
 
@@ -225,28 +224,24 @@
 					<label for="new-pw" class="block text-sm font-semibold mb-1">
 						Neues Passwort
 					</label>
-					<input
+					<PasswordInput
 						id="new-pw"
-						type="password"
 						required
-						minlength="10"
+						minlength={10}
 						autocomplete="new-password"
 						bind:value={newPassword}
-						class="w-full min-h-[44px] px-3 bg-[var(--color-surface)] border border-[var(--color-border-strong)]"
 					/>
 				</div>
 				<div>
 					<label for="confirm-pw" class="block text-sm font-semibold mb-1">
 						Neues Passwort wiederholen
 					</label>
-					<input
+					<PasswordInput
 						id="confirm-pw"
-						type="password"
 						required
-						minlength="10"
+						minlength={10}
 						autocomplete="new-password"
 						bind:value={confirmPassword}
-						class="w-full min-h-[44px] px-3 bg-[var(--color-surface)] border border-[var(--color-border-strong)]"
 					/>
 				</div>
 			</div>
