@@ -175,3 +175,36 @@ resource "cloudflare_dns_record" "brevo_dmarc" {
   ttl     = 1
   comment = "Brevo DMARC Policy"
 }
+
+resource "cloudflare_dns_record" "brevo_brand_news" {
+  count   = var.enable_brevo_dns ? 1 : 0
+  zone_id = local.app_zone_id
+  name    = "news.${var.dns_zone_name}"
+  type    = "CNAME"
+  content = "news-chorisma-leipzig-app.brand.brevosend.com"
+  ttl     = 1
+  proxied = false
+  comment = "Brevo Branded Subdomain (Root)"
+}
+
+resource "cloudflare_dns_record" "brevo_brand_r_news" {
+  count   = var.enable_brevo_dns ? 1 : 0
+  zone_id = local.app_zone_id
+  name    = "r.news.${var.dns_zone_name}"
+  type    = "CNAME"
+  content = "news-chorisma-leipzig-app.r.brand.brevosend.com"
+  ttl     = 1
+  proxied = false
+  comment = "Brevo Branded Subdomain (Link Routing)"
+}
+
+resource "cloudflare_dns_record" "brevo_brand_img_news" {
+  count   = var.enable_brevo_dns ? 1 : 0
+  zone_id = local.app_zone_id
+  name    = "img.news.${var.dns_zone_name}"
+  type    = "CNAME"
+  content = "news-chorisma-leipzig-app.img.brand.brevosend.com"
+  ttl     = 1
+  proxied = false
+  comment = "Brevo Branded Subdomain (Image Routing)"
+}
