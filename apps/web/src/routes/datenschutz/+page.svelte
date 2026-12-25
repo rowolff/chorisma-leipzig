@@ -47,6 +47,14 @@
 					Abmeldungen, QR-Check-in sowie Beitragserhebung.
 				</li>
 				<li>
+					<strong class="text-[var(--color-ink)]">Vereinsinterne Kommunikation &amp; News-Kommentare (Art. 6 Abs. 1 lit. b / f DSGVO):</strong>
+					Veröffentlichung von Vereins-News sowie freiwillige Kommentare von Mitgliedern
+					(gespeichert werden Autorname, Kommentartext, Zeitstempel sowie ggf. ein
+					Moderationsvermerk bei Ausblendung gemäß unseren
+					<a href="/nutzungsbedingungen" class="underline">Forenregeln</a>). Eigene Kommentare
+					können jederzeit selbst bearbeitet oder gelöscht werden.
+				</li>
+				<li>
 					<strong class="text-[var(--color-ink)]">Gesetzliche Pflichten (Art. 6 Abs. 1 lit. c DSGVO):</strong>
 					Aufbewahrung steuer- und vereinsrechtlich relevanter Beitrags- und Zahlungsnachweise.
 				</li>

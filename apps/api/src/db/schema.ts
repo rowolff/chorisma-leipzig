@@ -483,6 +483,35 @@ export const newsAttachments = sqliteTable(
     (table) => [index('news_attachments_post_idx').on(table.postId)],
 );
 
+export const newsComments = sqliteTable(
+    'news_comments',
+    {
+        id: text('id').primaryKey(),
+        postId: text('post_id')
+            .notNull()
+            .references(() => newsPosts.id, { onDelete: 'cascade' }),
+        authorUserId: text('author_user_id').references(() => user.id, {
+            onDelete: 'set null',
+        }),
+        authorName: text('author_name').notNull(),
+        body: text('body').notNull(),
+        editedAt: integer('edited_at', { mode: 'timestamp_ms' }),
+        hiddenAt: integer('hidden_at', { mode: 'timestamp_ms' }),
+        hiddenByUserId: text('hidden_by_user_id').references(() => user.id, {
+            onDelete: 'set null',
+        }),
+        hiddenReason: text('hidden_reason'),
+        createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+        updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+    },
+    (table) => [
+        index('news_comments_post_created_idx').on(
+            table.postId,
+            table.createdAt,
+        ),
+    ],
+);
+
 // ============================================================================
 // 10. Append-Only Security Audit Log (Phase 2 / SOC 2 P1)
 // ============================================================================
@@ -526,6 +555,7 @@ export const schema = {
     rateLimitBuckets,
     newsPosts,
     newsAttachments,
+    newsComments,
     auditLogs,
 };
 

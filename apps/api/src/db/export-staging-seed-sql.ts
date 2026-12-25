@@ -10,6 +10,7 @@ const DELETE_ORDER = [
     'rate_limit_buckets',
     'app_error_logs',
     'audit_logs',
+    'news_comments',
     'news_attachments',
     'news_posts',
     'birthday_gifts',
@@ -43,6 +44,7 @@ const INSERT_ORDER = [
     'birthday_gifts',
     'news_posts',
     'news_attachments',
+    'news_comments',
     'audit_logs',
 ] as const;
 

@@ -137,6 +137,22 @@ export const UpdateNewsPostSchema = z.object({
 });
 export type UpdateNewsPost = z.infer<typeof UpdateNewsPostSchema>;
 
+export const CreateNewsCommentSchema = z.object({
+    body: z.string().trim().min(1, 'Kommentar darf nicht leer sein.').max(2000),
+});
+export type CreateNewsComment = z.infer<typeof CreateNewsCommentSchema>;
+
+export const UpdateNewsCommentSchema = z.object({
+    body: z.string().trim().min(1, 'Kommentar darf nicht leer sein.').max(2000),
+});
+export type UpdateNewsComment = z.infer<typeof UpdateNewsCommentSchema>;
+
+export const ModerateNewsCommentSchema = z.object({
+    hidden: z.boolean(),
+    reason: z.string().trim().max(240).optional(),
+});
+export type ModerateNewsComment = z.infer<typeof ModerateNewsCommentSchema>;
+
 export const ChangeMyPasswordSchema = z.object({
     currentPassword: z.string().min(1).max(128),
     newPassword: z.string().min(10).max(128),

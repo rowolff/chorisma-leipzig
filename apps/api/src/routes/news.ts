@@ -1,9 +1,12 @@
 import { Hono } from 'hono';
 import { eq } from 'drizzle-orm';
 import {
+    CreateNewsCommentSchema,
     CreateNewsPostSchema,
     hasPermission,
+    ModerateNewsCommentSchema,
     NewsCategorySchema,
+    UpdateNewsCommentSchema,
     UpdateNewsPostSchema,
 } from '@chorisma/shared';
 import type { AppDb } from '../db/index.js';
@@ -12,11 +15,17 @@ import type { AppBindings } from '../env.js';
 import type { EmailSenderOptions } from '../lib/email.js';
 import { DomainError } from '../services/member-service.js';
 import {
+    createNewsComment,
     deleteDraftAttachment,
+    deleteNewsComment,
     deleteNewsPost,
+    getNewsPostDetail,
     listNewsPosts,
+    listNewsPostsPage,
     publishNewsPost,
+    setNewsCommentVisibility,
     updateNewsPost,
+    updateOwnNewsComment,
     uploadPdfAttachment,
     type AttachmentStorage,
 } from '../services/news-service.js';
@@ -41,8 +50,19 @@ export function createMemberNewsRoutes(
             category = parsed.data;
         }
 
-        const posts = await listNewsPosts(db, { category });
-        return c.json({ posts });
+        const pageRaw = Number.parseInt(c.req.query('page') ?? '1', 10);
+        const limitRaw = Number.parseInt(c.req.query('limit') ?? '10', 10);
+        const page = Number.isNaN(pageRaw) ? 1 : pageRaw;
+        const limit = Number.isNaN(limitRaw) ? 10 : Math.min(Math.max(limitRaw, 1), 50);
+        const q = c.req.query('q');
+
+        const result = await listNewsPostsPage(db, {
+            category,
+            q,
+            page,
+            limit,
+        });
+        return c.json(result);
     });
 
     /**
@@ -98,6 +118,120 @@ export function createMemberNewsRoutes(
                 'Cache-Control': 'private, max-age=300',
             },
         });
+    });
+
+    router.patch('/comments/:commentId', async (c) => {
+        const db = getDb(c);
+        const currentUser = c.get('user');
+        if (!currentUser) {
+            return c.json({ error: 'Nicht angemeldet.' }, 401);
+        }
+
+        const body = await c.req.json().catch(() => null);
+        const parsed = UpdateNewsCommentSchema.safeParse(body);
+        if (!parsed.success) {
+            return c.json(
+                {
+                    error: 'Bitte gib einen gültigen Kommentar ein (1–2000 Zeichen).',
+                    details: parsed.error.flatten(),
+                },
+                400,
+            );
+        }
+
+        try {
+            const updated = await updateOwnNewsComment(
+                db,
+                currentUser,
+                c.req.param('commentId'),
+                parsed.data,
+            );
+            return c.json({ ok: true, ...updated });
+        } catch (err) {
+            if (err instanceof DomainError) {
+                return c.json({ error: err.message }, err.status);
+            }
+            throw err;
+        }
+    });
+
+    router.delete('/comments/:commentId', async (c) => {
+        const db = getDb(c);
+        const currentUser = c.get('user');
+        if (!currentUser) {
+            return c.json({ error: 'Nicht angemeldet.' }, 401);
+        }
+
+        try {
+            await deleteNewsComment(
+                db,
+                currentUser,
+                c.req.param('commentId'),
+            );
+            return c.json({ ok: true });
+        } catch (err) {
+            if (err instanceof DomainError) {
+                return c.json({ error: err.message }, err.status);
+            }
+            throw err;
+        }
+    });
+
+    router.get('/:id', async (c) => {
+        const db = getDb(c);
+        const currentUser = c.get('user');
+        if (!currentUser) {
+            return c.json({ error: 'Nicht angemeldet.' }, 401);
+        }
+
+        try {
+            const detail = await getNewsPostDetail(
+                db,
+                c.req.param('id'),
+                currentUser,
+            );
+            return c.json(detail);
+        } catch (err) {
+            if (err instanceof DomainError) {
+                return c.json({ error: err.message }, err.status);
+            }
+            throw err;
+        }
+    });
+
+    router.post('/:id/comments', async (c) => {
+        const db = getDb(c);
+        const currentUser = c.get('user');
+        if (!currentUser) {
+            return c.json({ error: 'Nicht angemeldet.' }, 401);
+        }
+
+        const body = await c.req.json().catch(() => null);
+        const parsed = CreateNewsCommentSchema.safeParse(body);
+        if (!parsed.success) {
+            return c.json(
+                {
+                    error: 'Bitte gib einen gültigen Kommentar ein (1–2000 Zeichen).',
+                    details: parsed.error.flatten(),
+                },
+                400,
+            );
+        }
+
+        try {
+            const comment = await createNewsComment(
+                db,
+                currentUser,
+                c.req.param('id'),
+                parsed.data,
+            );
+            return c.json({ ok: true, comment }, 201);
+        } catch (err) {
+            if (err instanceof DomainError) {
+                return c.json({ error: err.message }, err.status);
+            }
+            throw err;
+        }
     });
 
     return router;
@@ -262,6 +396,41 @@ export function createBoardNewsRoutes(
         const id = c.req.param('id');
         try {
             await deleteNewsPost(db, getStorage(c), currentUser, id);
+            return c.json({ ok: true });
+        } catch (err) {
+            if (err instanceof DomainError) {
+                return c.json({ error: err.message }, err.status);
+            }
+            throw err;
+        }
+    });
+
+    router.patch('/comments/:commentId/visibility', async (c) => {
+        const db = getDb(c);
+        const currentUser = c.get('user');
+        if (!currentUser) {
+            return c.json({ error: 'Nicht angemeldet.' }, 401);
+        }
+
+        const body = await c.req.json().catch(() => null);
+        const parsed = ModerateNewsCommentSchema.safeParse(body);
+        if (!parsed.success) {
+            return c.json(
+                {
+                    error: 'Ungültige Moderationsdaten.',
+                    details: parsed.error.flatten(),
+                },
+                400,
+            );
+        }
+
+        try {
+            await setNewsCommentVisibility(
+                db,
+                currentUser,
+                c.req.param('commentId'),
+                parsed.data,
+            );
             return c.json({ ok: true });
         } catch (err) {
             if (err instanceof DomainError) {

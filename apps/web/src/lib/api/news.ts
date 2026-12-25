@@ -28,14 +28,112 @@ export interface NewsPostItem {
 	createdAt: number;
 	updatedAt: number;
 	attachments: NewsAttachmentItem[];
+	commentCount: number;
+}
+
+export interface NewsListResponse {
+	posts: NewsPostItem[];
+	total: number;
+	page: number;
+	limit: number;
+	totalPages: number;
+}
+
+export interface NewsCommentItem {
+	id: string;
+	postId: string;
+	authorName: string;
+	body: string;
+	isOwn: boolean;
+	isHidden: boolean;
+	hiddenAt: number | null;
+	hiddenReason: string | null;
+	editedAt: number | null;
+	createdAt: number;
+	updatedAt: number;
+}
+
+export interface NewsDetailResponse {
+	post: NewsPostItem;
+	comments: NewsCommentItem[];
+}
+
+export async function fetchNewsPage(options?: {
+	page?: number;
+	limit?: number;
+	q?: string;
+	category?: NewsCategory;
+}): Promise<NewsListResponse> {
+	const params = new URLSearchParams();
+	if (options?.page) params.set('page', String(options.page));
+	if (options?.limit) params.set('limit', String(options.limit));
+	if (options?.q?.trim()) params.set('q', options.q.trim());
+	if (options?.category) params.set('category', options.category);
+	const qs = params.toString();
+	return apiFetch<NewsListResponse>(`/api/news${qs ? `?${qs}` : ''}`);
 }
 
 export async function fetchNewsFeed(
 	category?: NewsCategory,
+	limit = 5,
 ): Promise<NewsPostItem[]> {
-	const query = category ? `?category=${encodeURIComponent(category)}` : '';
-	const res = await apiFetch<{ posts: NewsPostItem[] }>(`/api/news${query}`);
+	const res = await fetchNewsPage({ category, page: 1, limit });
 	return res.posts;
+}
+
+export async function fetchNewsPostDetail(
+	id: string,
+): Promise<NewsDetailResponse> {
+	return apiFetch<NewsDetailResponse>(`/api/news/${encodeURIComponent(id)}`);
+}
+
+export async function createNewsComment(
+	postId: string,
+	body: string,
+): Promise<NewsCommentItem> {
+	const res = await apiFetch<{ ok: boolean; comment: NewsCommentItem }>(
+		`/api/news/${encodeURIComponent(postId)}/comments`,
+		{
+			method: 'POST',
+			body: JSON.stringify({ body }),
+		},
+	);
+	return res.comment;
+}
+
+export async function updateNewsComment(
+	commentId: string,
+	body: string,
+): Promise<{ ok: boolean; id: string; editedAt: number }> {
+	return apiFetch(`/api/news/comments/${encodeURIComponent(commentId)}`, {
+		method: 'PATCH',
+		body: JSON.stringify({ body }),
+	});
+}
+
+export async function deleteNewsComment(
+	commentId: string,
+): Promise<{ ok: boolean }> {
+	return apiFetch(`/api/news/comments/${encodeURIComponent(commentId)}`, {
+		method: 'DELETE',
+	});
+}
+
+export async function setNewsCommentVisibility(
+	commentId: string,
+	hidden: boolean,
+	reason?: string,
+): Promise<{ ok: boolean }> {
+	return apiFetch(
+		`/api/board/news/comments/${encodeURIComponent(commentId)}/visibility`,
+		{
+			method: 'PATCH',
+			body: JSON.stringify({
+				hidden,
+				reason: reason?.trim() || undefined,
+			}),
+		},
+	);
 }
 
 export async function fetchBoardNews(): Promise<NewsPostItem[]> {
