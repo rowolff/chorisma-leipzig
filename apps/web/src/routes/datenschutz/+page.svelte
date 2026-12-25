@@ -164,6 +164,10 @@
 					<strong>Cloudflare Email Routing</strong> (ohne dauerhafte E-Mail-Speicherung bei
 					Cloudflare) automatisch an das Vorstandspostfach
 					<a href="mailto:{IMPRINT_INFO.email}">{IMPRINT_INFO.email}</a> weitergeleitet.
+					Für technische Zustell- und Link-Funktionen von Brevo ist das anonymisierte
+					E-Mail-Tracking (<em>Anonymous Email Tracking</em>) aktiviert, sodass keine
+					personenbezogene Auswertung von Öffnungen, Klicks oder IP-Adressen einzelner
+					Mitglieder erfolgt.
 				</li>
 				<li>
 					<strong class="text-[var(--color-ink)]">Sicherheits-Protokollierung (Audit-Log):</strong>
