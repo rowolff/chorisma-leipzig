@@ -17,6 +17,7 @@ import {
     members,
     memberStatusHistory,
     newsAttachments,
+    newsComments,
     newsPosts,
     rateLimitBuckets,
     rehearsalAttendance,
@@ -722,6 +723,7 @@ export async function seedDatabase(
     db.delete(rateLimitBuckets).run();
     db.delete(appErrorLogs).run();
     db.delete(auditLogs).run();
+    db.delete(newsComments).run();
     db.delete(newsAttachments).run();
     db.delete(newsPosts).run();
     db.delete(birthdayGifts).run();
@@ -1148,6 +1150,30 @@ export async function seedDatabase(
                 publishedAt: new Date(now.getTime() - 1000 * 60 * 60 * 24 * 5),
                 createdAt: now,
                 updatedAt: now,
+            },
+        ])
+        .run();
+
+    // 8b. Beispiel-Kommentare im News-Forum (Phase 2.5)
+    db.insert(newsComments)
+        .values([
+            {
+                id: deterministicUuid(821),
+                postId: deterministicUuid(801),
+                authorUserId: 'user-member',
+                authorName: 'Mira Tonleiter',
+                body: 'Mega übersichtlich! Freue mich riesig, dass die Infos und PDFs jetzt alle an einem Ort sind.',
+                createdAt: new Date(now.getTime() - 1000 * 60 * 60 * 4),
+                updatedAt: new Date(now.getTime() - 1000 * 60 * 60 * 4),
+            },
+            {
+                id: deterministicUuid(822),
+                postId: deterministicUuid(802),
+                authorUserId: 'user-board',
+                authorName: 'Henrik Notenblatt',
+                body: 'Danke Kerstin! Ich bringe am Donnerstag auch Ersatz-Bleistifte für alle mit.',
+                createdAt: new Date(now.getTime() - 1000 * 60 * 60 * 18),
+                updatedAt: new Date(now.getTime() - 1000 * 60 * 60 * 18),
             },
         ])
         .run();

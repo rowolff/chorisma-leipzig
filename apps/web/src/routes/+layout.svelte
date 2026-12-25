@@ -24,8 +24,9 @@
 		'/reset-password',
 		'/impressum',
 		'/datenschutz',
+		'/nutzungsbedingungen',
 	];
-	const LEGAL_ROUTES = ['/impressum', '/datenschutz'];
+	const LEGAL_ROUTES = ['/impressum', '/datenschutz', '/nutzungsbedingungen'];
 
 	const currentPath = $derived(page.url.pathname);
 	const isPublicRoute = $derived(
@@ -38,6 +39,7 @@
 		sessionStore.user ? hasManagementAccess(sessionStore.user.role) : false,
 	);
 	const logoAccentColor = $derived.by(() => {
+		if (currentPath.startsWith('/news')) return 'var(--chorisma-orange)';
 		if (currentPath.startsWith('/directory')) return 'var(--chorisma-amber)';
 		if (currentPath.startsWith('/me')) return 'var(--chorisma-sky)';
 		if (currentPath.startsWith('/board')) return 'var(--chorisma-purple)';
@@ -174,9 +176,17 @@
 						Start
 					</a>
 					<a
+						href="/news"
+						class="px-3 py-2 text-sm font-medium no-underline transition-colors {currentPath.startsWith('/news')
+							? 'bg-[var(--chorisma-orange)] text-[var(--color-ink)] font-semibold'
+							: 'text-[var(--color-ink)] hover:bg-[var(--color-surface)]'}"
+					>
+						News
+					</a>
+					<a
 						href="/directory"
 						class="px-3 py-2 text-sm font-medium no-underline transition-colors {currentPath.startsWith('/directory')
-							? 'bg-[var(--chorisma-amber)] text-[var(--color-ink)]'
+							? 'bg-[var(--chorisma-amber)] text-[var(--color-ink)] font-semibold'
 							: 'text-[var(--color-ink)] hover:bg-[var(--color-surface)]'}"
 					>
 						Mitglieder
@@ -184,7 +194,7 @@
 					<a
 						href="/me"
 						class="px-3 py-2 text-sm font-medium no-underline transition-colors {currentPath.startsWith('/me')
-							? 'bg-[var(--chorisma-sky)] text-white'
+							? 'bg-[var(--chorisma-sky)] text-[var(--color-ink)] font-semibold'
 							: 'text-[var(--color-ink)] hover:bg-[var(--color-surface)]'}"
 					>
 						Mein Profil
@@ -193,7 +203,7 @@
 						<a
 							href="/board"
 							class="px-3 py-2 text-sm font-medium no-underline transition-colors {currentPath.startsWith('/board')
-								? 'bg-[var(--chorisma-purple)] text-white'
+								? 'bg-[var(--chorisma-purple)] text-[var(--color-ink)] font-semibold'
 								: 'text-[var(--color-ink)] hover:bg-[var(--color-surface)]'}"
 						>
 							Vereinsleitung
@@ -250,6 +260,9 @@
 				<a href="/datenschutz" class="font-medium text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]">
 					Datenschutz
 				</a>
+				<a href="/nutzungsbedingungen" class="font-medium text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]">
+					Forenregeln
+				</a>
 				{#if !isLegalRoute}
 					<button
 						type="button"
@@ -269,7 +282,7 @@
 			class="md:hidden fixed bottom-0 inset-x-0 bg-[var(--color-canvas)] border-t border-[var(--color-border)] z-20"
 			aria-label="Mobile Navigation"
 		>
-			<div class="grid {showBoardNav ? 'grid-cols-4' : 'grid-cols-3'} text-xs font-medium">
+			<div class="grid {showBoardNav ? 'grid-cols-5' : 'grid-cols-4'} text-xs font-medium">
 				<a
 					href="/"
 					class="min-h-[52px] flex flex-col items-center justify-center no-underline {currentPath === '/'
@@ -277,6 +290,14 @@
 						: 'text-[var(--color-ink-muted)]'}"
 				>
 					Start
+				</a>
+				<a
+					href="/news"
+					class="min-h-[52px] flex flex-col items-center justify-center no-underline {currentPath.startsWith('/news')
+						? 'text-[var(--color-primary)] border-t-2 border-[var(--chorisma-orange)] font-semibold'
+						: 'text-[var(--color-ink-muted)]'}"
+				>
+					News
 				</a>
 				<a
 					href="/directory"

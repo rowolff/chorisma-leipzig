@@ -438,8 +438,15 @@
 								<span class="text-[var(--color-ink-muted)]">
 									{new Date(post.publishedAt).toLocaleDateString('de-DE')} · {post.authorName}
 								</span>
+								<span class="px-2 py-0.5 bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-ink)]">
+									{post.commentCount} {post.commentCount === 1 ? 'Kommentar' : 'Kommentare'}
+								</span>
 							</div>
-							<h3 class="font-bold text-base">{post.title}</h3>
+							<h3 class="font-bold text-base">
+								<a href="/news/{post.id}" class="text-[var(--color-ink)] hover:underline">
+									{post.title}
+								</a>
+							</h3>
 							{#if post.attachments.length > 0}
 								<div class="flex flex-wrap gap-2 pt-1">
 									{#each post.attachments as att (att.id)}

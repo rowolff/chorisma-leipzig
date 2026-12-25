@@ -11,21 +11,18 @@
 	} from '@chorisma/shared';
 	import {
 		fetchNewsFeed,
-		getNewsAttachmentUrl,
 		type NewsPostItem,
 	} from '$lib/api/news';
 	import {
 		fetchUpcomingRehearsals,
 		submitRehearsalRsvp,
 	} from '$lib/api/rehearsals';
-	import { formatFileSize, renderSafeMarkdown } from '$lib/markdown';
 	import { sessionStore } from '$lib/state/session.svelte';
 
 	let rehearsals = $state<UpcomingRehearsal[]>([]);
 	let loadingRehearsals = $state(true);
 	let newsPosts = $state<NewsPostItem[]>([]);
 	let loadingNews = $state(true);
-	let selectedCategory = $state<NewsCategory | ''>('');
 	let rsvpBusy = $state(false);
 	let rsvpFeedback = $state<string | null>(null);
 	let excuseNote = $state('');
@@ -55,11 +52,6 @@
 			? hasPermission(sessionStore.user.role, 'news:manage')
 			: false,
 	);
-	const filteredNews = $derived(
-		selectedCategory
-			? newsPosts.filter((p) => p.category === selectedCategory)
-			: newsPosts,
-	);
 	const paymentDueInfo = $derived(
 		member && member.tariff !== 'exempt' && member.paymentInterval !== 'none'
 			? getPaymentDueDateInfo(member.paymentInterval)
@@ -87,6 +79,10 @@
 		}
 	}
 
+	function categoryBadgeTextClass(cat: NewsCategory): string {
+		return cat === 'rehearsal' ? 'text-white' : 'text-[var(--color-ink)]';
+	}
+
 	$effect(() => {
 		if (!sessionStore.isAuthenticated) return;
 		loadingRehearsals = true;
@@ -103,7 +99,7 @@
 				loadingRehearsals = false;
 			});
 
-		fetchNewsFeed()
+		fetchNewsFeed(undefined, 5, 'latest')
 			.then((posts) => {
 				newsPosts = posts;
 			})
@@ -390,118 +386,85 @@
 			</section>
 		</div>
 
-		<!-- Chor-Newsfeed (Phase 2) -->
+		<!-- Aktuelle News (kompakt: die neuesten 5 Beiträge, ohne Filter) -->
 		<section class="space-y-4" aria-labelledby="newsfeed-heading">
 			<div class="flex flex-wrap items-center justify-between gap-3">
 				<div class="flex items-center gap-2">
 					<span
 						class="inline-block w-2.5 h-2.5"
-						style="background: var(--chorisma-purple)"
+						style="background: var(--chorisma-orange)"
 						aria-hidden="true"
 					></span>
 					<h2 id="newsfeed-heading" class="text-xl font-bold">
-						Chor-Newsfeed
+						Aktuelle News
 					</h2>
 				</div>
-				{#if canManageNews}
+				<div class="flex flex-wrap items-center gap-2">
+					{#if canManageNews}
+						<a
+							href="/board/news"
+							class="min-h-[38px] px-3.5 inline-flex items-center text-xs font-semibold bg-[var(--chorisma-purple)] text-[var(--color-ink)] no-underline hover:opacity-90"
+						>
+							+ Beitrag verwalten
+						</a>
+					{/if}
 					<a
-						href="/board/news"
-						class="min-h-[38px] px-3.5 inline-flex items-center text-xs font-semibold bg-[var(--chorisma-purple)] text-white no-underline hover:opacity-90"
+						href="/news"
+						class="min-h-[38px] px-3.5 inline-flex items-center text-xs font-semibold border border-[var(--color-border-strong)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] text-[var(--color-ink)] no-underline"
 					>
-						+ Beitrag verwalten
+						Alle News &amp; Diskussionen →
 					</a>
-				{/if}
-			</div>
-
-			<div class="flex flex-wrap gap-1.5">
-				<button
-					type="button"
-					onclick={() => (selectedCategory = '')}
-					class="min-h-[34px] px-3 text-xs font-semibold border cursor-pointer {selectedCategory === ''
-						? 'bg-[var(--color-primary)] text-white border-[var(--color-primary)]'
-						: 'bg-[var(--color-surface)] text-[var(--color-ink)] border-[var(--color-border)] hover:bg-[var(--color-surface-hover)]'}"
-				>
-					Alle
-				</button>
-				{#each Object.entries(NEWS_CATEGORY_LABELS) as [catKey, catLabel]}
-					<button
-						type="button"
-						onclick={() => (selectedCategory = catKey as NewsCategory)}
-						class="min-h-[34px] px-3 text-xs font-semibold border cursor-pointer {selectedCategory === catKey
-							? 'bg-[var(--color-primary)] text-white border-[var(--color-primary)]'
-							: 'bg-[var(--color-surface)] text-[var(--color-ink)] border-[var(--color-border)] hover:bg-[var(--color-surface-hover)]'}"
-					>
-						{catLabel}
-					</button>
-				{/each}
+				</div>
 			</div>
 
 			{#if loadingNews}
 				<p class="text-sm text-[var(--color-ink-muted)] py-4">
 					Lade aktuelle Chor-News …
 				</p>
-			{:else if filteredNews.length === 0}
+			{:else if newsPosts.length === 0}
 				<div class="border border-[var(--color-border)] bg-[var(--color-surface)] p-5 text-sm text-[var(--color-ink-muted)]">
-					In dieser Kategorie gibt es aktuell noch keine Beiträge.
+					Aktuell gibt es noch keine News-Beiträge.
 				</div>
 			{:else}
-				<div class="space-y-4">
-					{#each filteredNews as post (post.id)}
-						<article
-							class="border border-[var(--color-border)] bg-[var(--color-canvas)] p-5"
+				<div class="divide-y divide-[var(--color-border)] border border-[var(--color-border)] bg-[var(--color-canvas)]">
+					{#each newsPosts as post (post.id)}
+						<a
+							href="/news/{post.id}"
+							class="block p-4 hover:bg-[var(--color-surface)] no-underline transition-colors"
 							style="border-left: 4px solid {categoryAccent(post.category)}"
 						>
-							<div class="flex flex-wrap items-center gap-2 text-xs mb-2">
-								<span
-									class="px-2 py-0.5 font-semibold text-white"
-									style="background: {categoryAccent(post.category)}"
-								>
-									{NEWS_CATEGORY_LABELS[post.category]}
-								</span>
-								{#if post.pinned}
-									<span class="px-2 py-0.5 font-semibold bg-[var(--color-warning-bg)] text-[var(--color-warning)]">
-										Angepinnt
+							<div class="flex flex-wrap items-center justify-between gap-2">
+								<div class="flex flex-wrap items-center gap-2 text-xs">
+									<span
+										class="px-2 py-0.5 font-semibold {categoryBadgeTextClass(post.category)}"
+										style="background: {categoryAccent(post.category)}"
+									>
+										{NEWS_CATEGORY_LABELS[post.category]}
 									</span>
-								{/if}
-								<span class="text-[var(--color-ink-muted)]">
-									{formatNewsDate(post.publishedAt)} · {post.authorName}
-								</span>
+									{#if post.pinned}
+										<span class="px-2 py-0.5 font-semibold bg-[var(--color-warning-bg)] text-[var(--color-warning)]">
+											Angepinnt
+										</span>
+									{/if}
+									<span class="text-[var(--color-ink-muted)]">
+										{formatNewsDate(post.publishedAt)} · {post.authorName}
+									</span>
+								</div>
+								<div class="flex items-center gap-2 text-xs text-[var(--color-ink-muted)]">
+									{#if post.attachments.length > 0}
+										<span class="px-1.5 py-0.5 bg-[var(--color-danger-bg)] text-[var(--color-danger)] font-semibold text-[11px]">
+											{post.attachments.length} PDF
+										</span>
+									{/if}
+									<span class="px-2 py-0.5 bg-[var(--color-surface)] border border-[var(--color-border)] font-medium text-[var(--color-ink)]">
+										{post.commentCount} {post.commentCount === 1 ? 'Kommentar' : 'Kommentare'}
+									</span>
+								</div>
 							</div>
-
-							<h3 class="text-lg font-bold tracking-tight">
+							<h3 class="text-base font-bold text-[var(--color-ink)] mt-1.5">
 								{post.title}
 							</h3>
-
-							<div class="mt-2 text-sm text-[var(--color-ink)]">
-								{@html renderSafeMarkdown(post.bodyMarkdown)}
-							</div>
-
-							{#if post.attachments.length > 0}
-								<div class="mt-4 pt-3 border-t border-[var(--color-border)] space-y-2">
-									<p class="text-xs font-semibold uppercase tracking-wide text-[var(--color-ink-muted)]">
-										PDF-Anhänge (nur für Mitglieder)
-									</p>
-									<div class="flex flex-wrap gap-2">
-										{#each post.attachments as att (att.id)}
-											<a
-												href={getNewsAttachmentUrl(att.id)}
-												target="_blank"
-												rel="noopener noreferrer"
-												class="min-h-[38px] px-3 inline-flex items-center gap-2 text-xs font-semibold bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] border border-[var(--color-border-strong)] text-[var(--color-ink)] no-underline"
-											>
-												<span class="px-1.5 py-0.5 bg-[var(--color-danger-bg)] text-[var(--color-danger)] font-bold text-[10px]">
-													PDF
-												</span>
-												<span>{att.fileName}</span>
-												<span class="text-[var(--color-ink-muted)] font-normal">
-													({formatFileSize(att.sizeBytes)})
-												</span>
-											</a>
-										{/each}
-									</div>
-								</div>
-							{/if}
-						</article>
+						</a>
 					{/each}
 				</div>
 			{/if}
