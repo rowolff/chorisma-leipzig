@@ -366,6 +366,16 @@ describe('Phase 2 API – Chorleitung-RBAC, Newsfeed, R2-PDFs, Audit-Log & Passw
             expect(String(payload.textContent)).toContain(
                 'https://e.pcloud.link/publink/show?code=kZLXDtZdpejKLiCMAbvTb833Hwzcpmmmy3y',
             );
+            // Multipart-HTML mit CHORisma-Layout, Markdown-Formatierung, PDF-Link & klickbarer Signatur
+            expect(typeof payload.htmlContent).toBe('string');
+            const html = String(payload.htmlContent);
+            expect(html).toContain('<!doctype html>');
+            expect(html).toContain('#336799');
+            expect(html).toContain('<strong>PDF</strong>');
+            expect(html).toContain('Konzertprogramm 2026.pdf');
+            expect(html).toContain(
+                'href="https://e.pcloud.link/publink/show?code=kZLXDtZdpejKLiCMAbvTb833Hwzcpmmmy3y"',
+            );
         }
 
         // 4. Unauthentifizierter PDF-Abruf wird mit 401 geblockt

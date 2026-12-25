@@ -6,6 +6,7 @@ import { createDb } from '../db/index.js';
 import * as dbSchema from '../db/schema.js';
 import type { Env } from '../env.js';
 import { sendEmail } from './email.js';
+import { renderChorismaEmailHtml } from './email-template.js';
 import { getAllowedOrigins } from './origins.js';
 
 const LOCAL_DEV_FALLBACK_SECRET =
@@ -49,17 +50,36 @@ export function createAuth(env: Env, dbOverride?: ReturnType<typeof createDb>) {
             minPasswordLength: 10,
             maxPasswordLength: 128,
             async sendResetPassword({ user: targetUser, url }) {
+                const greeting = `Hallo ${targetUser.name},`;
+                const bodyMarkdown = [
+                    'du hast ein Zurücksetzen deines Passworts für die CHORisma-Mitglieder-App angefordert.',
+                    'Falls du diese Anfrage nicht gestellt hast, kannst du diese Nachricht einfach ignorieren – dein aktuelles Passwort bleibt unverändert.',
+                ].join('\n\n');
                 await sendEmail(env, {
                     to: targetUser.email,
+                    toName: targetUser.name,
                     subject: 'CHORisma Leipzig – Passwort zurücksetzen',
                     text: [
-                        `Hallo ${targetUser.name},`,
+                        greeting,
                         '',
                         'du hast ein Zurücksetzen deines Passworts für die CHORisma-App angefordert.',
                         `Link: ${url}`,
                         '',
                         'Falls du das nicht warst, ignoriere diese Nachricht einfach.',
                     ].join('\n'),
+                    html: renderChorismaEmailHtml({
+                        preheader: 'Link zum Zurücksetzen deines Passworts für die CHORisma-App',
+                        eyebrow: 'CHORisma Leipzig e.V. · Passwort zurücksetzen',
+                        headline: 'Neues Passwort festlegen',
+                        greeting,
+                        bodyMarkdown,
+                        cta: {
+                            label: 'Neues Passwort festlegen',
+                            url,
+                        },
+                        closingLines: ['Herzliche Grüße', 'CHORisma Leipzig e.V.'],
+                        appUrl: env.APP_URL,
+                    }),
                 });
             },
         },

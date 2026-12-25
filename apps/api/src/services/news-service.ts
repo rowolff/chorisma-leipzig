@@ -25,6 +25,7 @@ import {
 } from '../db/schema.js';
 import type { AuthContextUser, Env } from '../env.js';
 import { sendEmail, type EmailSenderOptions } from '../lib/email.js';
+import { renderChorismaEmailHtml } from '../lib/email-template.js';
 import { buildAuditLogInsert, recordAuditEvent } from './audit-service.js';
 import { buildMemberAvatarUrl } from './avatar-service.js';
 import { DomainError } from './member-service.js';
@@ -809,22 +810,28 @@ export async function publishNewsPost(
         emailRecipientCount = recipients.length;
 
         const baseUrl = env.APP_URL.replace(/\/$/, '');
+        const trimmedTitle = input.title.trim();
+        const postUrl = `${baseUrl}/news/${postId}`;
         const plainBody = stripMarkdownForPlainText(input.bodyMarkdown);
+        const preheader = plainBody.replace(/\s+/g, ' ').trim().slice(0, 140);
+        const attachmentLinks = linkedAttachments.map((att) => ({
+            fileName: att.fileName,
+            url: `${baseUrl}/api/news/attachments/${att.id}`,
+        }));
         const attachmentSection =
-            linkedAttachments.length > 0
+            attachmentLinks.length > 0
                 ? [
                       '',
                       'PDF-Anhänge (nach Login in der App abrufbar):',
-                      ...linkedAttachments.map(
-                          (att) =>
-                              `- ${att.fileName}: ${baseUrl}/api/news/attachments/${att.id}`,
-                      ),
+                      ...attachmentLinks.map((att) => `- ${att.fileName}: ${att.url}`),
                   ].join('\n')
                 : '';
 
         const dispatchJob = async () => {
             let sentCount = 0;
             for (const recipient of recipients) {
+                const firstName = recipient.name.split(' ')[0] || 'Chormitglied';
+                const greeting = `Hallo ${firstName},`;
                 try {
                     await sendEmail(
                         env,
@@ -832,23 +839,41 @@ export async function publishNewsPost(
                             to: recipient.email,
                             toName: recipient.name,
                             replyTo: env.EMAIL_REPLY_TO,
-                            subject: `[CHORisma] ${input.title.trim()}`,
+                            subject: `[CHORisma] ${trimmedTitle}`,
                             text: [
-                                `Hallo ${recipient.name.split(' ')[0] || 'Chormitglied'},`,
+                                greeting,
                                 '',
                                 plainBody,
                                 attachmentSection,
                                 '',
-                                `Im Newsfeed lesen & kommentieren: ${baseUrl}/news/${postId}`,
+                                `Im Newsfeed lesen & kommentieren: ${postUrl}`,
                                 '',
                                 'Herzliche Grüße',
-                                `${actor.name} · CHORisma Leipzig e.V.`,
+                                `${authorName} · CHORisma Leipzig e.V.`,
                                 '',
                                 '--',
                                 `${CHOIR_RESOURCES.sheetMusicAndLearningFiles.label}: ${CHOIR_RESOURCES.sheetMusicAndLearningFiles.url}`,
                             ]
                                 .filter((line) => line !== undefined)
                                 .join('\n'),
+                            html: renderChorismaEmailHtml({
+                                preheader,
+                                eyebrow: `CHORisma Leipzig e.V. · ${NEWS_CATEGORY_LABELS[input.category]}`,
+                                headline: trimmedTitle,
+                                greeting,
+                                bodyMarkdown: input.bodyMarkdown,
+                                attachments: attachmentLinks,
+                                cta: {
+                                    label: 'Im Newsfeed lesen & kommentieren',
+                                    url: postUrl,
+                                },
+                                closingLines: [
+                                    'Herzliche Grüße',
+                                    `${authorName} · CHORisma Leipzig e.V.`,
+                                ],
+                                includeChoirResourcesFooter: true,
+                                appUrl: baseUrl,
+                            }),
                         },
                         options?.emailOptions,
                     );
