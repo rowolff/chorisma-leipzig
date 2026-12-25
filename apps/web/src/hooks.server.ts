@@ -1,4 +1,5 @@
 import type { Handle } from '@sveltejs/kit';
+import { getCanonicalRedirectUrl } from '@chorisma/shared';
 
 const CONTENT_SECURITY_POLICY = [
 	"default-src 'self'",
@@ -14,10 +15,28 @@ const CONTENT_SECURITY_POLICY = [
 ].join('; ');
 
 /**
- * Setzt konsistente HTTP Security Headers auf allen SvelteKit-SSR-Antworten
- * (Cloudflare Pages `_headers` greift standardmäßig nur für statische Assets).
+ * 1) Leitet technische `*.pages.dev`-Hosts per 301 auf die kanonische Custom Domain um,
+ *    damit Session-Cookies (z. B. nach QR-Check-in oder Einladungslinks) immer greifen.
+ * 2) Setzt konsistente HTTP Security Headers auf allen SvelteKit-SSR-Antworten
+ *    (Cloudflare Pages `_headers` greift standardmäßig nur für statische Assets).
  */
 export const handle: Handle = async ({ event, resolve }) => {
+	const canonicalRedirect = getCanonicalRedirectUrl(
+		event.url,
+		event.request.method,
+	);
+	if (canonicalRedirect) {
+		return new Response(null, {
+			status: 301,
+			headers: {
+				Location: canonicalRedirect,
+				'Cache-Control': 'public, max-age=3600',
+				'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
+				'X-Content-Type-Options': 'nosniff',
+			},
+		});
+	}
+
 	const response = await resolve(event);
 	const headers = new Headers(response.headers);
 

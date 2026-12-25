@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import Database from 'better-sqlite3';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { getCanonicalRedirectUrl } from '@chorisma/shared';
 import { createApp } from './app.js';
 import type { AppDb } from './db/index.js';
 import { schema } from './db/schema.js';
@@ -525,5 +526,55 @@ describe('Phase 2 API – Chorleitung-RBAC, Newsfeed, R2-PDFs, Audit-Log & Passw
         });
 
         freshSqlite.close();
+    });
+
+    it('leitet technische pages.dev-Hosts per kanonischem Redirect auf die Custom Domain um', () => {
+        expect(
+            getCanonicalRedirectUrl(
+                new URL('https://chorisma-web-staging.pages.dev/checkin?token=qr-123'),
+                'GET',
+            ),
+        ).toBe('https://staging.chorisma-leipzig.app/checkin?token=qr-123');
+
+        expect(
+            getCanonicalRedirectUrl(
+                new URL('https://chorisma-web-prod.pages.dev/invite?token=inv-456'),
+                'HEAD',
+            ),
+        ).toBe('https://chorisma-leipzig.app/invite?token=inv-456');
+
+        // Mutierende Requests niemals per 301 umleiten
+        expect(
+            getCanonicalRedirectUrl(
+                new URL('https://chorisma-web-staging.pages.dev/api/auth/sign-in/email'),
+                'POST',
+            ),
+        ).toBeNull();
+
+        // Bereits kanonische Hosts, Localhost & Preview-Deployments nicht umleiten
+        expect(
+            getCanonicalRedirectUrl(
+                new URL('https://staging.chorisma-leipzig.app/checkin?token=qr-123'),
+                'GET',
+            ),
+        ).toBeNull();
+        expect(
+            getCanonicalRedirectUrl(
+                new URL('https://chorisma-leipzig.app/'),
+                'GET',
+            ),
+        ).toBeNull();
+        expect(
+            getCanonicalRedirectUrl(
+                new URL('http://localhost:5173/checkin?token=qr-123'),
+                'GET',
+            ),
+        ).toBeNull();
+        expect(
+            getCanonicalRedirectUrl(
+                new URL('https://abc123.chorisma-web-staging.pages.dev/'),
+                'GET',
+            ),
+        ).toBeNull();
     });
 });
