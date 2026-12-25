@@ -34,14 +34,85 @@ const testEnv: Env = {
     BETTER_AUTH_URL: 'http://localhost:8787',
 };
 
-const FAKE_WEBP = new Uint8Array([
-    0x52, 0x49, 0x46, 0x46, 0x10, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50,
-    0x56, 0x50, 0x38, 0x20,
-]);
-const FAKE_JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
-const FAKE_PNG = new Uint8Array([
-    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00,
-]);
+function makeTestPng(width: number, height: number): Uint8Array<ArrayBuffer> {
+    const bytes = new Uint8Array(new ArrayBuffer(24));
+    bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 0);
+    const view = new DataView(bytes.buffer);
+    view.setUint32(8, 13, false); // IHDR length
+    view.setUint32(12, 0x49484452, false); // "IHDR"
+    view.setUint32(16, width, false);
+    view.setUint32(20, height, false);
+    return bytes;
+}
+
+function makeTestJpeg(width: number, height: number): Uint8Array<ArrayBuffer> {
+    const bytes = new Uint8Array(new ArrayBuffer(17));
+    const view = new DataView(bytes.buffer);
+    bytes[0] = 0xff;
+    bytes[1] = 0xd8; // SOI
+    bytes[2] = 0xff;
+    bytes[3] = 0xc0; // SOF0
+    view.setUint16(4, 11, false); // segment length
+    bytes[6] = 8; // precision
+    view.setUint16(7, height, false);
+    view.setUint16(9, width, false);
+    bytes.set([1, 1, 0x11, 0], 11);
+    bytes[15] = 0xff;
+    bytes[16] = 0xd9; // EOI
+    return bytes;
+}
+
+function makeTestWebpLossy(width: number, height: number): Uint8Array<ArrayBuffer> {
+    const bytes = new Uint8Array(new ArrayBuffer(30));
+    const view = new DataView(bytes.buffer);
+    bytes.set([0x52, 0x49, 0x46, 0x46], 0); // "RIFF"
+    view.setUint32(4, 22, true);
+    bytes.set([0x57, 0x45, 0x42, 0x50], 8); // "WEBP"
+    bytes.set([0x56, 0x50, 0x38, 0x20], 12); // "VP8 "
+    view.setUint32(16, 10, true);
+    bytes.set([0x00, 0x00, 0x00], 20); // keyframe tag (bit 0 = 0)
+    bytes.set([0x9d, 0x01, 0x2a], 23); // VP8 start code
+    view.setUint16(26, width & 0x3fff, true);
+    view.setUint16(28, height & 0x3fff, true);
+    return bytes;
+}
+
+function makeTestWebpLossless(width: number, height: number): Uint8Array<ArrayBuffer> {
+    const bytes = new Uint8Array(new ArrayBuffer(25));
+    const view = new DataView(bytes.buffer);
+    bytes.set([0x52, 0x49, 0x46, 0x46], 0); // "RIFF"
+    view.setUint32(4, 17, true);
+    bytes.set([0x57, 0x45, 0x42, 0x50], 8); // "WEBP"
+    bytes.set([0x56, 0x50, 0x38, 0x4c], 12); // "VP8L"
+    view.setUint32(16, 5, true);
+    bytes[20] = 0x2f;
+    const bits = ((width - 1) & 0x3fff) | (((height - 1) & 0x3fff) << 14);
+    view.setUint32(21, bits >>> 0, true);
+    return bytes;
+}
+
+function makeTestWebpExtended(width: number, height: number): Uint8Array<ArrayBuffer> {
+    const bytes = new Uint8Array(new ArrayBuffer(30));
+    const view = new DataView(bytes.buffer);
+    bytes.set([0x52, 0x49, 0x46, 0x46], 0); // "RIFF"
+    view.setUint32(4, 22, true);
+    bytes.set([0x57, 0x45, 0x42, 0x50], 8); // "WEBP"
+    bytes.set([0x56, 0x50, 0x38, 0x58], 12); // "VP8X"
+    view.setUint32(16, 10, true);
+    const w = width - 1;
+    const h = height - 1;
+    bytes[24] = w & 0xff;
+    bytes[25] = (w >> 8) & 0xff;
+    bytes[26] = (w >> 16) & 0xff;
+    bytes[27] = h & 0xff;
+    bytes[28] = (h >> 8) & 0xff;
+    bytes[29] = (h >> 16) & 0xff;
+    return bytes;
+}
+
+const FAKE_WEBP = makeTestWebpLossy(256, 256);
+const FAKE_JPEG = makeTestJpeg(256, 256);
+const FAKE_PNG = makeTestPng(256, 256);
 
 function createMemoryStorage(): {
     storage: AttachmentStorage;
@@ -170,18 +241,36 @@ describe('Phase 2.5 – Profilbilder (Magic-Bytes, R2-Storage & Auth-Schutz)', (
         secondMemberToken = await signIn(app, invitePreview.email);
     });
 
-    it('erkennt gültige Bildformate anhand von Magic-Bytes und lehnt SVG/HTML/übergroße Dateien ab', () => {
+    it('erkennt gültige Bildformate anhand von Magic-Bytes & Header-Dimensionen und lehnt SVG/HTML/Pixel-Bomben ab', () => {
         expect(detectAvatarImageType(FAKE_WEBP)).toEqual({
             contentType: 'image/webp',
             ext: 'webp',
+            width: 256,
+            height: 256,
+        });
+        expect(detectAvatarImageType(makeTestWebpLossless(128, 128))).toEqual({
+            contentType: 'image/webp',
+            ext: 'webp',
+            width: 128,
+            height: 128,
+        });
+        expect(detectAvatarImageType(makeTestWebpExtended(512, 512))).toEqual({
+            contentType: 'image/webp',
+            ext: 'webp',
+            width: 512,
+            height: 512,
         });
         expect(detectAvatarImageType(FAKE_JPEG)).toEqual({
             contentType: 'image/jpeg',
             ext: 'jpg',
+            width: 256,
+            height: 256,
         });
         expect(detectAvatarImageType(FAKE_PNG)).toEqual({
             contentType: 'image/png',
             ext: 'png',
+            width: 256,
+            height: 256,
         });
 
         expect(() => detectAvatarImageType(new Uint8Array())).toThrow(/leer/i);
@@ -191,6 +280,38 @@ describe('Phase 2.5 – Profilbilder (Magic-Bytes, R2-Storage & Auth-Schutz)', (
         expect(() =>
             detectAvatarImageType(new Uint8Array(MAX_AVATAR_SIZE_BYTES + 1)),
         ).toThrow(/512 KB/i);
+        expect(() => detectAvatarImageType(makeTestPng(8192, 8192))).toThrow(
+            /1024×1024 Pixel/i,
+        );
+        expect(() => detectAvatarImageType(makeTestJpeg(2048, 2048))).toThrow(
+            /1024×1024 Pixel/i,
+        );
+        expect(() =>
+            detectAvatarImageType(makeTestWebpExtended(4096, 4096)),
+        ).toThrow(/1024×1024 Pixel/i);
+    });
+
+    it('lehnt direkte Pixel-Bomben (z. B. 8192×8192 PNG unter 512 KB) serverseitig ab', async () => {
+        const bombForm = new FormData();
+        bombForm.append(
+            'file',
+            new File([makeTestPng(8192, 8192)], 'pixel-bomb.png', {
+                type: 'image/png',
+            }),
+        );
+        const res = await app.request(
+            '/api/me/avatar',
+            {
+                method: 'POST',
+                headers: { Authorization: `Bearer ${memberToken}` },
+                body: bombForm,
+            },
+            testEnv,
+        );
+        expect(res.status).toBe(400);
+        const body = (await res.json()) as { error: string };
+        expect(body.error).toMatch(/1024×1024 Pixel/i);
+        expect(memoryStorage.store.size).toBe(0);
     });
 
     it('lehnt übergroße HTTP-Uploads vor dem vollständigen Buffern mit 413 ab', async () => {

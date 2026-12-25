@@ -72,8 +72,9 @@ async function proxyToApi(
 	};
 
 	if (request.method !== 'GET' && request.method !== 'HEAD') {
+		const normalizedPath = url.pathname.replace(/\/+$/, '');
 		const maxBytes =
-			url.pathname === '/api/me/avatar'
+			normalizedPath === '/api/me/avatar'
 				? MAX_AVATAR_PROXY_BODY_BYTES
 				: MAX_DEFAULT_PROXY_BODY_BYTES;
 		const boundedBody = await readBoundedBody(request, maxBytes);

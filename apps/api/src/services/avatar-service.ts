@@ -7,10 +7,161 @@ import { DomainError } from './member-service.js';
 import type { AttachmentStorage } from './news-service.js';
 
 export const MAX_AVATAR_SIZE_BYTES = 512 * 1024; // 512 KB
+export const MAX_AVATAR_DIMENSION_PX = 1024;
+export const MAX_AVATAR_PIXELS = 1024 * 1024; // 1 Megapixel (~4 MiB RGBA)
 
 export interface DetectedAvatarType {
     contentType: 'image/webp' | 'image/jpeg' | 'image/png';
     ext: 'webp' | 'jpg' | 'png';
+    width: number;
+    height: number;
+}
+
+interface ImageDimensions {
+    width: number;
+    height: number;
+}
+
+function parsePngDimensions(bytes: Uint8Array): ImageDimensions | null {
+    if (bytes.byteLength < 24) return null;
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    // IHDR-Chunk muss 13 Bytes lang sein und Signatur "IHDR" tragen
+    if (
+        view.getUint32(8, false) !== 13 ||
+        view.getUint32(12, false) !== 0x49484452
+    ) {
+        return null;
+    }
+    return {
+        width: view.getUint32(16, false),
+        height: view.getUint32(20, false),
+    };
+}
+
+function parseWebpDimensions(bytes: Uint8Array): ImageDimensions | null {
+    if (bytes.byteLength < 25) return null;
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const chunkTag = view.getUint32(12, false);
+
+    // "VP8 " (Lossy)
+    if (chunkTag === 0x56503820) {
+        if (bytes.byteLength < 30) return null;
+        // Keyframe-Bit (Bit 0) muss 0 sein, gefolgt vom Startcode 9D 01 2A
+        if (
+            (bytes[20]! & 0x01) !== 0 ||
+            bytes[23] !== 0x9d ||
+            bytes[24] !== 0x01 ||
+            bytes[25] !== 0x2a
+        ) {
+            return null;
+        }
+        return {
+            width: view.getUint16(26, true) & 0x3fff,
+            height: view.getUint16(28, true) & 0x3fff,
+        };
+    }
+
+    // "VP8L" (Lossless)
+    if (chunkTag === 0x5650384c) {
+        if (bytes[20] !== 0x2f) return null;
+        const bits = view.getUint32(21, true);
+        return {
+            width: (bits & 0x3fff) + 1,
+            height: ((bits >>> 14) & 0x3fff) + 1,
+        };
+    }
+
+    // "VP8X" (Extended)
+    if (chunkTag === 0x56503858) {
+        if (bytes.byteLength < 30) return null;
+        const widthMinusOne =
+            bytes[24]! | (bytes[25]! << 8) | (bytes[26]! << 16);
+        const heightMinusOne =
+            bytes[27]! | (bytes[28]! << 8) | (bytes[29]! << 16);
+        return {
+            width: widthMinusOne + 1,
+            height: heightMinusOne + 1,
+        };
+    }
+
+    return null;
+}
+
+function parseJpegDimensions(bytes: Uint8Array): ImageDimensions | null {
+    if (bytes.byteLength < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) {
+        return null;
+    }
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    let offset = 2;
+
+    while (offset < bytes.byteLength) {
+        if (bytes[offset] !== 0xff) return null;
+        while (offset < bytes.byteLength && bytes[offset] === 0xff) {
+            offset++;
+        }
+        if (offset >= bytes.byteLength) break;
+
+        const marker = bytes[offset]!;
+        offset++;
+
+        // Marker ohne Längensegment (SOI, TEM, RST0..RST7)
+        if (
+            marker === 0xd8 ||
+            marker === 0x01 ||
+            (marker >= 0xd0 && marker <= 0xd7)
+        ) {
+            continue;
+        }
+        // EOI oder SOS (Start of Scan): SOF muss davor liegen
+        if (marker === 0xd9 || marker === 0xda) {
+            break;
+        }
+
+        if (offset + 2 > bytes.byteLength) return null;
+        const segmentLength = view.getUint16(offset, false);
+        if (segmentLength < 2 || offset + segmentLength > bytes.byteLength) {
+            return null;
+        }
+
+        // Start-Of-Frame-Marker (ohne DHT=0xC4, JPG=0xC8, DAC=0xCC)
+        const isSof =
+            (marker >= 0xc0 && marker <= 0xc3) ||
+            (marker >= 0xc5 && marker <= 0xc7) ||
+            (marker >= 0xc9 && marker <= 0xcb) ||
+            (marker >= 0xcd && marker <= 0xcf);
+
+        if (isSof) {
+            if (segmentLength < 7) return null;
+            return {
+                height: view.getUint16(offset + 3, false),
+                width: view.getUint16(offset + 5, false),
+            };
+        }
+
+        offset += segmentLength;
+    }
+
+    return null;
+}
+
+function assertValidAvatarDimensions(dims: ImageDimensions | null): ImageDimensions {
+    if (!dims || dims.width < 1 || dims.height < 1) {
+        throw new DomainError(
+            'Die Bildabmessungen konnten nicht gelesen werden. Bitte ein gültiges WebP-, JPEG- oder PNG-Bild hochladen.',
+            400,
+        );
+    }
+    if (
+        dims.width > MAX_AVATAR_DIMENSION_PX ||
+        dims.height > MAX_AVATAR_DIMENSION_PX ||
+        dims.width * dims.height > MAX_AVATAR_PIXELS
+    ) {
+        throw new DomainError(
+            `Profilbilder dürfen maximal ${MAX_AVATAR_DIMENSION_PX}×${MAX_AVATAR_DIMENSION_PX} Pixel groß sein.`,
+            400,
+        );
+    }
+    return dims;
 }
 
 export function buildMemberAvatarUrl(
@@ -23,8 +174,9 @@ export function buildMemberAvatarUrl(
 }
 
 /**
- * Erkennt den echten Bildtyp anhand der binären Magic-Bytes (Zero-Trust).
- * Lehnt SVG, HTML, PDF, leere oder zu große Dateien strikt ab.
+ * Erkennt den echten Bildtyp anhand der binären Magic-Bytes und prüft
+ * serverseitig Bildabmessungen & Pixelzahl (Schutz gegen Pixel-Bomben).
+ * Lehnt SVG, HTML, PDF, leere, zu große oder ungültige Dateien strikt ab.
  */
 export function detectAvatarImageType(bytes: Uint8Array): DetectedAvatarType {
     if (bytes.byteLength === 0) {
@@ -49,7 +201,8 @@ export function detectAvatarImageType(bytes: Uint8Array): DetectedAvatarType {
         bytes[10] === 0x42 &&
         bytes[11] === 0x50
     ) {
-        return { contentType: 'image/webp', ext: 'webp' };
+        const dims = assertValidAvatarDimensions(parseWebpDimensions(bytes));
+        return { contentType: 'image/webp', ext: 'webp', ...dims };
     }
 
     // JPEG: FF D8 FF
@@ -59,7 +212,8 @@ export function detectAvatarImageType(bytes: Uint8Array): DetectedAvatarType {
         bytes[1] === 0xd8 &&
         bytes[2] === 0xff
     ) {
-        return { contentType: 'image/jpeg', ext: 'jpg' };
+        const dims = assertValidAvatarDimensions(parseJpegDimensions(bytes));
+        return { contentType: 'image/jpeg', ext: 'jpg', ...dims };
     }
 
     // PNG: 89 50 4E 47 0D 0A 1A 0A
@@ -74,7 +228,8 @@ export function detectAvatarImageType(bytes: Uint8Array): DetectedAvatarType {
         bytes[6] === 0x1a &&
         bytes[7] === 0x0a
     ) {
-        return { contentType: 'image/png', ext: 'png' };
+        const dims = assertValidAvatarDimensions(parsePngDimensions(bytes));
+        return { contentType: 'image/png', ext: 'png', ...dims };
     }
 
     throw new DomainError(
