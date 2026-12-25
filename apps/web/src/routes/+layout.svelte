@@ -139,6 +139,8 @@
 		await tick();
 		if (privacyReturnFocus && privacyReturnFocus.isConnected) {
 			privacyReturnFocus.focus();
+		} else {
+			mainEl?.focus({ preventScroll: true });
 		}
 		privacyReturnFocus = null;
 		await syncPrivacyToServerIfNeeded();
