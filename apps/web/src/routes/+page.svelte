@@ -17,6 +17,7 @@
 		fetchUpcomingRehearsals,
 		submitRehearsalRsvp,
 	} from '$lib/api/rehearsals';
+	import Avatar from '$lib/components/Avatar.svelte';
 	import { sessionStore } from '$lib/state/session.svelte';
 
 	let rehearsals = $state<UpcomingRehearsal[]>([]);
@@ -149,20 +150,27 @@
 {#if sessionStore.user}
 	<div class="space-y-6">
 		<section class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-l-4 border-[var(--chorisma-steel)] pl-4 py-1">
-			<div>
-				<h1 class="text-2xl md:text-3xl font-bold tracking-tight">
-					Hallo {member?.nameTag || member?.firstName || sessionStore.user.name}!
-				</h1>
-				<p class="text-sm text-[var(--color-ink-muted)] mt-1">
-					{#if member?.voiceGroup}
-						Stimmgruppe: <strong class="text-[var(--color-ink)]">{member.voiceGroup}</strong>
-						{#if member.memberNumber}
-							· Mitglieds-Nr. {member.memberNumber}
+			<div class="flex items-center gap-3.5 min-w-0">
+				<Avatar
+					name={member ? `${member.firstName} ${member.lastName}` : sessionStore.user.name}
+					avatarUrl={member?.avatarUrl ?? null}
+					size="lg"
+				/>
+				<div class="min-w-0">
+					<h1 class="text-2xl md:text-3xl font-bold tracking-tight">
+						Hallo {member?.nameTag || member?.firstName || sessionStore.user.name}!
+					</h1>
+					<p class="text-sm text-[var(--color-ink-muted)] mt-1">
+						{#if member?.voiceGroup}
+							Stimmgruppe: <strong class="text-[var(--color-ink)]">{member.voiceGroup}</strong>
+							{#if member.memberNumber}
+								· Mitglieds-Nr. {member.memberNumber}
+							{/if}
+						{:else}
+							Willkommen in der CHORisma-Vereins-App.
 						{/if}
-					{:else}
-						Willkommen in der CHORisma-Vereins-App.
-					{/if}
-				</p>
+					</p>
+				</div>
 			</div>
 
 			<a

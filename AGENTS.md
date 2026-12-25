@@ -110,3 +110,8 @@ Die Anwendung löst die bisherige Google-Sheets-Mitgliederverwaltung ab und wird
 - Keine Business-Logik in Svelte-Komponenten; API-Aufrufe gekapselt in `apps/web/src/lib/api/`.
 - Jede neue D1-Änderung ausschließlich als Drizzle-Migration in `apps/api/drizzle/`.
 - Vor jedem Commit/Abschluss eines Features: `pnpm typecheck` ausführen und kritische API-Routen (insbesondere RBAC, Directory-Datenschutz und QR-Check-in-Zeitfenster) mit Vitest testen.
+- **Feature-Branch- & PR-Workflow mit Copilot-Review:**
+  - Neue Features und Änderungen werden generell auf eigenen Feature-Branches entwickelt und per Pull Request gegen `main` geöffnet (Merge erfolgt durch den Maintainer).
+  - Nach dem Öffnen eines PRs auf das automatische **GitHub-Copilot-Review** warten und die Kommentare systematisch prüfen.
+  - **Pragmatische Triage:** Wir bauen eine Vereins-App für ~100 Mitglieder, keine hochskalierende Enterprise-Plattform. Kritisch abwägen, welche kleinteiligen Edge-Case-Hinweise echten Mehrwert bringen (fixen) und welche übertrieben/irrelevant sind (kurz begründet im PR-Thread kommentieren statt Over-Engineering).
+  - **Harte Priorität:** **Security-, Datenschutz- und RBAC-Findings haben immer absoluten Vorrang** und werden ausnahmslos behoben.

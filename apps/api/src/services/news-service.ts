@@ -21,10 +21,12 @@ import {
     newsAttachments,
     newsComments,
     newsPosts,
+    user,
 } from '../db/schema.js';
 import type { AuthContextUser, Env } from '../env.js';
 import { sendEmail, type EmailSenderOptions } from '../lib/email.js';
 import { buildAuditLogInsert, recordAuditEvent } from './audit-service.js';
+import { buildMemberAvatarUrl } from './avatar-service.js';
 import { DomainError } from './member-service.js';
 
 export const MAX_PDF_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
@@ -414,13 +416,23 @@ export async function getNewsPostDetail(
         .where(eq(newsAttachments.postId, postId));
 
     const commentRows = await db
-        .select()
+        .select({
+            comment: newsComments,
+            memberId: members.id,
+            memberStatus: members.status,
+            avatarR2Key: members.avatarR2Key,
+            avatarUpdatedAt: members.avatarUpdatedAt,
+        })
         .from(newsComments)
+        .leftJoin(user, eq(newsComments.authorUserId, user.id))
+        .leftJoin(members, eq(user.memberId, members.id))
         .where(eq(newsComments.postId, postId))
         .orderBy(asc(newsComments.createdAt));
 
     const isModerator = hasPermission(viewer.role, 'news:manage');
-    const visibleCommentCount = commentRows.filter((c) => !c.hiddenAt).length;
+    const visibleCommentCount = commentRows.filter(
+        (r) => !r.comment.hiddenAt,
+    ).length;
 
     return {
         post: {
@@ -445,12 +457,22 @@ export async function getNewsPostDetail(
             })),
             commentCount: visibleCommentCount,
         },
-        comments: commentRows.map((c) => {
+        comments: commentRows.map(({ comment: c, memberId, memberStatus, avatarR2Key, avatarUpdatedAt }) => {
             const isHidden = c.hiddenAt !== null;
+            const showAvatar =
+                memberId &&
+                (!isHidden || isModerator) &&
+                (memberStatus === 'active' ||
+                    memberStatus === 'passive' ||
+                    memberStatus === 'paused' ||
+                    isModerator);
             return {
                 id: c.id,
                 postId: c.postId,
                 authorName: c.authorName,
+                authorAvatarUrl: showAvatar
+                    ? buildMemberAvatarUrl(memberId, avatarR2Key, avatarUpdatedAt)
+                    : null,
                 body: isHidden && !isModerator ? '' : c.body,
                 isOwn: c.authorUserId === viewer.id,
                 isHidden,

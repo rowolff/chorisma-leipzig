@@ -1,7 +1,15 @@
 <script lang="ts">
 	import { formatIsoDateDe } from '@chorisma/shared';
-	import { changeMyPassword, updateMyProfile } from '$lib/api/auth';
+	import {
+		changeMyPassword,
+		deleteMyAvatar,
+		updateMyProfile,
+		uploadMyAvatar,
+	} from '$lib/api/auth';
+	import Avatar from '$lib/components/Avatar.svelte';
 	import PasswordInput from '$lib/components/PasswordInput.svelte';
+	import { prepareAvatarImage } from '$lib/image-pipeline';
+	import { formatFileSize } from '$lib/markdown';
 	import { sessionStore } from '$lib/state/session.svelte';
 
 	let address = $state('');
@@ -12,6 +20,11 @@
 	let saving = $state(false);
 	let statusMessage = $state<string | null>(null);
 	let initialized = $state(false);
+
+	// Profilbild (Phase 2.5)
+	let avatarBusy = $state(false);
+	let avatarMessage = $state<string | null>(null);
+	let avatarError = $state<string | null>(null);
 
 	// Passwort ändern (Phase 2 Security P1)
 	let currentPassword = $state('');
@@ -47,13 +60,56 @@
 				nameTag,
 				photoConsent,
 			});
-			await sessionStore.refresh();
+			await sessionStore.refresh({ silent: true });
 			statusMessage = 'Deine Änderungen wurden gespeichert.';
 		} catch (err) {
 			statusMessage =
 				err instanceof Error ? err.message : 'Speichern fehlgeschlagen.';
 		} finally {
 			saving = false;
+		}
+	}
+
+	async function handleAvatarSelect(event: Event) {
+		const input = event.currentTarget as HTMLInputElement;
+		const file = input.files?.[0];
+		if (!file) return;
+
+		avatarBusy = true;
+		avatarMessage = null;
+		avatarError = null;
+		try {
+			const prepared = await prepareAvatarImage(file);
+			const res = await uploadMyAvatar(prepared);
+			sessionStore.setMemberAvatarUrl(res.avatarUrl);
+			avatarMessage = `Profilbild gespeichert (${formatFileSize(res.sizeBytes)}).`;
+		} catch (err) {
+			avatarError =
+				err instanceof Error
+					? err.message
+					: 'Profilbild konnte nicht hochgeladen werden.';
+		} finally {
+			avatarBusy = false;
+			input.value = '';
+		}
+	}
+
+	async function handleAvatarDelete() {
+		if (!confirm('Möchtest du dein Profilbild wirklich entfernen?')) return;
+		avatarBusy = true;
+		avatarMessage = null;
+		avatarError = null;
+		try {
+			await deleteMyAvatar();
+			sessionStore.setMemberAvatarUrl(null);
+			avatarMessage = 'Profilbild wurde entfernt.';
+		} catch (err) {
+			avatarError =
+				err instanceof Error
+					? err.message
+					: 'Profilbild konnte nicht entfernt werden.';
+		} finally {
+			avatarBusy = false;
 		}
 	}
 
@@ -106,6 +162,64 @@
 				Stammdaten einsehen und freigegebene Felder selbst aktualisieren.
 			</p>
 		</div>
+
+		<section class="border border-[var(--color-border)] bg-[var(--color-canvas)] p-5 flex flex-col sm:flex-row sm:items-center gap-5">
+			<Avatar
+				name="{member.firstName} {member.lastName}"
+				avatarUrl={member.avatarUrl}
+				size="xl"
+				decorative={false}
+			/>
+			<div class="space-y-2.5 flex-1">
+				<div>
+					<h2 class="text-lg font-bold">Profilbild</h2>
+					<p class="text-xs text-[var(--color-ink-muted)] mt-0.5 leading-relaxed">
+						Wird vor dem Upload automatisch quadratisch auf 256×256 px verkleinert
+						(EXIF-/GPS-Daten werden entfernt). Nur für eingeloggte Chormitglieder sichtbar.
+					</p>
+				</div>
+				<div class="flex flex-wrap items-center gap-2.5">
+					<label
+						class="min-h-[40px] px-4 inline-flex items-center text-xs font-semibold bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-white focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--color-primary)] cursor-pointer {avatarBusy ? 'opacity-60 pointer-events-none' : ''}"
+					>
+						<span>
+							{avatarBusy
+								? 'Verarbeite …'
+								: member.avatarUrl
+									? 'Neues Bild wählen'
+									: 'Profilbild hochladen'}
+						</span>
+						<input
+							type="file"
+							accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
+							disabled={avatarBusy}
+							onchange={handleAvatarSelect}
+							class="sr-only"
+						/>
+					</label>
+					{#if member.avatarUrl}
+						<button
+							type="button"
+							disabled={avatarBusy}
+							onclick={handleAvatarDelete}
+							class="min-h-[40px] px-3.5 text-xs font-semibold border border-[var(--color-danger)]/40 bg-[var(--color-danger-bg)] text-[var(--color-danger)] cursor-pointer disabled:opacity-50"
+						>
+							Profilbild entfernen
+						</button>
+					{/if}
+				</div>
+				{#if avatarError}
+					<p role="alert" class="text-xs font-medium text-[var(--color-danger)]">
+						{avatarError}
+					</p>
+				{/if}
+				{#if avatarMessage}
+					<p role="status" class="text-xs font-medium text-[var(--color-success)]">
+						{avatarMessage}
+					</p>
+				{/if}
+			</div>
+		</section>
 
 		<section class="border border-[var(--color-border)] bg-[var(--color-surface)] p-4 grid gap-3 sm:grid-cols-2 text-sm">
 			<div>

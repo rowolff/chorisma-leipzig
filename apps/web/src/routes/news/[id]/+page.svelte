@@ -16,6 +16,7 @@
 		type NewsPostItem,
 	} from '$lib/api/news';
 	import { formatFileSize, renderSafeMarkdown } from '$lib/markdown';
+	import Avatar from '$lib/components/Avatar.svelte';
 	import { sessionStore } from '$lib/state/session.svelte';
 
 	const postId = $derived(page.params.id ?? '');
@@ -362,6 +363,11 @@
 						>
 							<div class="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--color-ink-muted)]">
 								<div class="flex flex-wrap items-center gap-2">
+									<Avatar
+										name={comment.authorName}
+										avatarUrl={comment.authorAvatarUrl}
+										size="sm"
+									/>
 									<strong class="text-[var(--color-ink)]">{comment.authorName}</strong>
 									<span>{formatDateTime(comment.createdAt)}</span>
 									{#if comment.editedAt && !comment.isHidden}

@@ -157,11 +157,11 @@ export function createApp(dbOverride?: AppDb, options?: CreateAppOptions) {
 
     app.use('/api/me', requireAuth);
     app.use('/api/me/*', requireAuth);
-    app.route('/api/me', createMeRoutes(getDb));
+    app.route('/api/me', createMeRoutes(getDb, getStorage));
 
     app.use('/api/directory', requireAuth, requirePermission('directory:read'));
     app.use('/api/directory/*', requireAuth, requirePermission('directory:read'));
-    app.route('/api/directory', createDirectoryRoutes(getDb));
+    app.route('/api/directory', createDirectoryRoutes(getDb, getStorage));
 
     app.use('/api/rehearsals', requireAuth, requirePermission('rehearsal:read'));
     app.use('/api/rehearsals/*', requireAuth, requirePermission('rehearsal:read'));

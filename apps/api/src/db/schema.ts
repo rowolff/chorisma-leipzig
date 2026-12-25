@@ -73,6 +73,9 @@ export const members = sqliteTable(
         folderReturnedAt: text('folder_returned_at'), // YYYY-MM-DD
         lastOutreachAt: integer('last_outreach_at', { mode: 'timestamp_ms' }),
         lastOutreachNote: text('last_outreach_note'),
+        avatarR2Key: text('avatar_r2_key'),
+        avatarContentType: text('avatar_content_type'),
+        avatarUpdatedAt: integer('avatar_updated_at', { mode: 'timestamp_ms' }),
         notes: text('notes'),
         createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
         updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),

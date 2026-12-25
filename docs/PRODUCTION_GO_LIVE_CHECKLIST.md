@@ -46,7 +46,7 @@
 - [ ] Öffentliche Pflichtseiten über HTTPS prüfen:
   - `https://chorisma-leipzig.app/login`
   - `https://chorisma-leipzig.app/impressum`
-  - `https://chorisma-leipzig.app/datenschutz` (Version `2026-12-v3`)
+  - `https://chorisma-leipzig.app/datenschutz` (Version `2026-12-v4`)
 
 ---
 

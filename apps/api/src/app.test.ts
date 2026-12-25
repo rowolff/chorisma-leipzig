@@ -224,6 +224,7 @@ describe('API Fundament: Invite-Only Auth, RBAC, Directory-Datenschutz & QR-Chec
         expect(data.members.length).toBeGreaterThanOrEqual(20);
 
         const allowedKeys = [
+            'avatarUrl',
             'firstName',
             'id',
             'lastName',
@@ -232,6 +233,7 @@ describe('API Fundament: Invite-Only Auth, RBAC, Directory-Datenschutz & QR-Chec
         ];
         for (const entry of data.members) {
             expect(Object.keys(entry).sort()).toEqual(allowedKeys);
+            expect(entry).not.toHaveProperty('avatarR2Key');
             expect(entry).not.toHaveProperty('email');
             expect(entry).not.toHaveProperty('phone');
             expect(entry).not.toHaveProperty('address');

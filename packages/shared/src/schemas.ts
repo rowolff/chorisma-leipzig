@@ -53,6 +53,7 @@ export const DirectoryMemberSchema = z.object({
     lastName: z.string(),
     nameTag: z.string().nullable(),
     voiceGroup: VoiceGroupSchema.nullable(),
+    avatarUrl: z.string().nullable(),
 });
 export type DirectoryMember = z.infer<typeof DirectoryMemberSchema>;
 
@@ -192,6 +193,7 @@ export const MyProfileResponseSchema = z.object({
             tariff: TariffSchema,
             paymentInterval: PaymentIntervalSchema,
             joinedAt: z.string().nullable(),
+            avatarUrl: z.string().nullable(),
         })
         .nullable(),
     dues: z

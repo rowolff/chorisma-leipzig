@@ -1,5 +1,53 @@
 import type { RequestHandler } from './$types';
 
+const MAX_AVATAR_PROXY_BODY_BYTES = 640 * 1024; // 512 KB Bild + Multipart-Overhead
+const MAX_DEFAULT_PROXY_BODY_BYTES = 12 * 1024 * 1024; // 10 MB PDF-Anhang + Multipart-Overhead
+
+async function readBoundedBody(
+	request: Request,
+	maxBytes: number,
+): Promise<Uint8Array<ArrayBuffer> | null> {
+	const contentLengthHeader = request.headers.get('content-length');
+	if (contentLengthHeader !== null) {
+		const declared = Number(contentLengthHeader);
+		if (Number.isFinite(declared) && declared > maxBytes) {
+			return null;
+		}
+	}
+
+	if (!request.body) {
+		return new Uint8Array(new ArrayBuffer(0));
+	}
+
+	const reader = request.body.getReader();
+	const chunks: Uint8Array[] = [];
+	let total = 0;
+
+	try {
+		while (true) {
+			const { done, value } = await reader.read();
+			if (done) break;
+			if (!value) continue;
+			total += value.byteLength;
+			if (total > maxBytes) {
+				await reader.cancel().catch(() => undefined);
+				return null;
+			}
+			chunks.push(value);
+		}
+	} finally {
+		reader.releaseLock();
+	}
+
+	const merged = new Uint8Array(new ArrayBuffer(total));
+	let offset = 0;
+	for (const chunk of chunks) {
+		merged.set(chunk, offset);
+		offset += chunk.byteLength;
+	}
+	return merged;
+}
+
 /**
  * Same-Origin API-Proxy für Cloudflare Pages + Workers Service Binding.
  *
@@ -24,7 +72,19 @@ async function proxyToApi(
 	};
 
 	if (request.method !== 'GET' && request.method !== 'HEAD') {
-		init.body = await request.arrayBuffer();
+		const normalizedPath = url.pathname.replace(/\/+$/, '');
+		const maxBytes =
+			normalizedPath === '/api/me/avatar'
+				? MAX_AVATAR_PROXY_BODY_BYTES
+				: MAX_DEFAULT_PROXY_BODY_BYTES;
+		const boundedBody = await readBoundedBody(request, maxBytes);
+		if (boundedBody === null) {
+			return Response.json(
+				{ error: 'Die hochgeladene Datei überschreitet die zulässige Größe.' },
+				{ status: 413 },
+			);
+		}
+		init.body = boundedBody;
 	}
 
 	if (apiService) {
