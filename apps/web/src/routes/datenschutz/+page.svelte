@@ -60,9 +60,12 @@
 				</li>
 				<li>
 					<strong class="text-[var(--color-ink)]">Einwilligung (Art. 6 Abs. 1 lit. a DSGVO):</strong>
-					Freiwillige Angaben wie Fotoerlaubnis für Öffentlichkeitsarbeit oder der persönliche
-					Schokoladenwunsch für Geburtstage. Eine Einwilligung kann jederzeit im eigenen Profil
-					unter <a href="/me">/me</a> mit Wirkung für die Zukunft geändert oder widerrufen werden.
+					Freiwillige Angaben wie Fotoerlaubnis für Öffentlichkeitsarbeit, ein freiwilliges
+					Profilbild (wird im Browser vor dem Upload auf 256×256 px ohne EXIF-/GPS-Daten
+					skaliert, im EU-R2-Speicher abgelegt und nur für eingeloggte Mitglieder sichtbar)
+					oder der persönliche Schokoladenwunsch für Geburtstage. Eine Einwilligung kann
+					jederzeit im eigenen Profil unter <a href="/me">/me</a> mit Wirkung für die Zukunft
+					geändert oder widerrufen (bzw. das Profilbild gelöscht) werden.
 				</li>
 				<li>
 					<strong class="text-[var(--color-ink)]">Berechtigtes Interesse (Art. 6 Abs. 1 lit. f DSGVO):</strong>

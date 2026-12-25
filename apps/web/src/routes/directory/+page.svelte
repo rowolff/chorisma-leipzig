@@ -5,6 +5,7 @@
 		type VoiceGroup,
 	} from '@chorisma/shared';
 	import { fetchDirectory } from '$lib/api/directory';
+	import Avatar from '$lib/components/Avatar.svelte';
 	import { sessionStore } from '$lib/state/session.svelte';
 
 	let members = $state<DirectoryMember[]>([]);
@@ -70,17 +71,24 @@
 		<div class="border border-[var(--color-border)] divide-y divide-[var(--color-border)]">
 			{#each members as item (item.id)}
 				<div class="p-3.5 flex items-center justify-between gap-3 bg-[var(--color-canvas)]">
-					<div>
-						<div class="font-semibold text-sm">
-							{item.firstName} {item.lastName}
-						</div>
-						{#if item.nameTag && item.nameTag !== item.firstName}
-							<div class="text-xs text-[var(--color-ink-muted)]">
-								Namensschild: {item.nameTag}
+					<div class="flex items-center gap-3 min-w-0">
+						<Avatar
+							name="{item.firstName} {item.lastName}"
+							avatarUrl={item.avatarUrl}
+							size="md"
+						/>
+						<div class="min-w-0">
+							<div class="font-semibold text-sm truncate">
+								{item.firstName} {item.lastName}
 							</div>
-						{/if}
+							{#if item.nameTag && item.nameTag !== item.firstName}
+								<div class="text-xs text-[var(--color-ink-muted)] truncate">
+									Namensschild: {item.nameTag}
+								</div>
+							{/if}
+						</div>
 					</div>
-					<span class="px-2.5 py-1 text-xs font-semibold bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-ink)]">
+					<span class="px-2.5 py-1 text-xs font-semibold bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-ink)] shrink-0">
 						{item.voiceGroup ?? '–'}
 					</span>
 				</div>

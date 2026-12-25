@@ -43,6 +43,7 @@ export interface NewsCommentItem {
 	id: string;
 	postId: string;
 	authorName: string;
+	authorAvatarUrl: string | null;
 	body: string;
 	isOwn: boolean;
 	isHidden: boolean;

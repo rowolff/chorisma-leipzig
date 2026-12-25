@@ -10,9 +10,19 @@ import { duesAssessments, duesPayments, members, user } from '../db/schema.js';
 import type { AppBindings } from '../env.js';
 import { createAuth } from '../lib/auth.js';
 import { recordAuditEvent } from '../services/audit-service.js';
+import {
+    buildMemberAvatarUrl,
+    deleteMemberAvatar,
+    uploadMemberAvatar,
+} from '../services/avatar-service.js';
+import { DomainError } from '../services/member-service.js';
+import type { AttachmentStorage } from '../services/news-service.js';
 
 export function createMeRoutes(
     getDb: (c: { env: AppBindings['Bindings'] }) => AppDb,
+    getStorage: (c: {
+        env: AppBindings['Bindings'];
+    }) => AttachmentStorage | null,
 ) {
     const router = new Hono<AppBindings>();
 
@@ -45,13 +55,37 @@ export function createMeRoutes(
                     tariff: members.tariff,
                     paymentInterval: members.paymentInterval,
                     joinedAt: members.joinedAt,
+                    avatarR2Key: members.avatarR2Key,
+                    avatarUpdatedAt: members.avatarUpdatedAt,
                 })
                 .from(members)
                 .where(eq(members.id, currentUser.memberId))
                 .limit(1);
 
             if (memberRow) {
-                memberData = memberRow;
+                memberData = {
+                    id: memberRow.id,
+                    memberNumber: memberRow.memberNumber,
+                    status: memberRow.status,
+                    firstName: memberRow.firstName,
+                    lastName: memberRow.lastName,
+                    nameTag: memberRow.nameTag,
+                    voiceGroup: memberRow.voiceGroup,
+                    email: memberRow.email,
+                    phone: memberRow.phone,
+                    address: memberRow.address,
+                    birthday: memberRow.birthday,
+                    chocolateWish: memberRow.chocolateWish,
+                    photoConsent: memberRow.photoConsent,
+                    tariff: memberRow.tariff,
+                    paymentInterval: memberRow.paymentInterval,
+                    joinedAt: memberRow.joinedAt,
+                    avatarUrl: buildMemberAvatarUrl(
+                        memberRow.id,
+                        memberRow.avatarR2Key,
+                        memberRow.avatarUpdatedAt,
+                    ),
+                };
 
                 const [latestAssessment] = await db
                     .select()
@@ -170,6 +204,67 @@ export function createMeRoutes(
             .where(eq(members.id, currentUser.memberId));
 
         return c.json({ ok: true });
+    });
+
+    router.post('/avatar', async (c) => {
+        const db = getDb(c);
+        const currentUser = c.get('user');
+        if (!currentUser?.memberId) {
+            return c.json(
+                { error: 'Kein verknüpftes Mitgliederprofil vorhanden.' },
+                404,
+            );
+        }
+
+        const formData = await c.req.formData().catch(() => null);
+        const fileEntry = formData?.get('file');
+        if (
+            !fileEntry ||
+            typeof fileEntry === 'string' ||
+            typeof fileEntry.arrayBuffer !== 'function'
+        ) {
+            return c.json(
+                { error: 'Bitte ein Bild im Feld "file" hochladen.' },
+                400,
+            );
+        }
+
+        const bytes = new Uint8Array(await fileEntry.arrayBuffer());
+        try {
+            const result = await uploadMemberAvatar(
+                db,
+                getStorage(c),
+                currentUser.memberId,
+                bytes,
+            );
+            return c.json({ ok: true, ...result }, 201);
+        } catch (err) {
+            if (err instanceof DomainError) {
+                return c.json({ error: err.message }, err.status);
+            }
+            throw err;
+        }
+    });
+
+    router.delete('/avatar', async (c) => {
+        const db = getDb(c);
+        const currentUser = c.get('user');
+        if (!currentUser?.memberId) {
+            return c.json(
+                { error: 'Kein verknüpftes Mitgliederprofil vorhanden.' },
+                404,
+            );
+        }
+
+        try {
+            await deleteMemberAvatar(db, getStorage(c), currentUser.memberId);
+            return c.json({ ok: true });
+        } catch (err) {
+            if (err instanceof DomainError) {
+                return c.json({ error: err.message }, err.status);
+            }
+            throw err;
+        }
     });
 
     router.post('/change-password', async (c) => {

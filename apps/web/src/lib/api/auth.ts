@@ -103,3 +103,24 @@ export async function changeMyPassword(payload: {
 		}),
 	});
 }
+
+export async function uploadMyAvatar(file: File): Promise<{
+	ok: boolean;
+	avatarUrl: string;
+	avatarUpdatedAt: number;
+	contentType: string;
+	sizeBytes: number;
+}> {
+	const formData = new FormData();
+	formData.append('file', file);
+	return apiFetch('/api/me/avatar', {
+		method: 'POST',
+		body: formData,
+	});
+}
+
+export async function deleteMyAvatar(): Promise<{ ok: boolean }> {
+	return apiFetch<{ ok: boolean }>('/api/me/avatar', {
+		method: 'DELETE',
+	});
+}
