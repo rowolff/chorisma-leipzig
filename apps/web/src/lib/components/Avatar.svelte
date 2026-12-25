@@ -2,7 +2,7 @@
 	interface Props {
 		name: string;
 		avatarUrl?: string | null;
-		size?: 'sm' | 'md' | 'lg';
+		size?: 'sm' | 'md' | 'lg' | 'xl';
 		/** Standardmäßig true, wenn der Name direkt daneben steht (verhindert doppeltes Vorlesen im Screenreader). */
 		decorative?: boolean;
 	}
@@ -37,6 +37,8 @@
 			case 'sm':
 				return 'w-8 h-8 text-xs';
 			case 'lg':
+				return 'w-14 h-14 text-base';
+			case 'xl':
 				return 'w-20 h-20 text-xl';
 			default:
 				return 'w-10 h-10 text-xs';

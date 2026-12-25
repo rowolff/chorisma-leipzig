@@ -167,7 +167,7 @@
 			<Avatar
 				name="{member.firstName} {member.lastName}"
 				avatarUrl={member.avatarUrl}
-				size="lg"
+				size="xl"
 				decorative={false}
 			/>
 			<div class="space-y-2.5 flex-1">
