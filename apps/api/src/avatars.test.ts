@@ -2,16 +2,22 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Database from 'better-sqlite3';
+import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from './app.js';
 import type { AppDb } from './db/index.js';
-import { schema } from './db/schema.js';
-import { DEV_SEED_PASSWORD, seedDatabase } from './db/seed.js';
+import { members, schema } from './db/schema.js';
+import {
+    DEV_INVITE_TOKEN,
+    DEV_SEED_PASSWORD,
+    seedDatabase,
+} from './db/seed.js';
 import type { Env } from './env.js';
 import {
     detectAvatarImageType,
     MAX_AVATAR_SIZE_BYTES,
+    uploadMemberAvatar,
 } from './services/avatar-service.js';
 import type { AttachmentStorage } from './services/news-service.js';
 
@@ -112,8 +118,10 @@ async function signIn(
 
 describe('Phase 2.5 – Profilbilder (Magic-Bytes, R2-Storage & Auth-Schutz)', () => {
     let app: ReturnType<typeof createApp>;
+    let db: AppDb;
     let memoryStorage: ReturnType<typeof createMemoryStorage>;
     let memberToken: string;
+    let secondMemberToken: string;
     let boardToken: string;
 
     beforeAll(async () => {
@@ -121,16 +129,45 @@ describe('Phase 2.5 – Profilbilder (Magic-Bytes, R2-Storage & Auth-Schutz)', (
         sqlite.pragma('foreign_keys = ON');
         applyDrizzleMigrations(sqlite);
 
-        const db = drizzle(sqlite, { schema });
-        await seedDatabase(db);
+        const localDb = drizzle(sqlite, { schema });
+        await seedDatabase(localDb);
+        db = localDb as unknown as AppDb;
 
         memoryStorage = createMemoryStorage();
-        app = createApp(db as unknown as AppDb, {
+        app = createApp(db, {
             storageOverride: memoryStorage.storage,
         });
 
         memberToken = await signIn(app, 'mitglied@example.test');
         boardToken = await signIn(app, 'vorstand@example.test');
+
+        // Zweites reguläres Mitglied per Einladung anlegen, um echte member-RBAC zu testen
+        const invitePreviewRes = await app.request(
+            `/api/invitations/verify?token=${encodeURIComponent(DEV_INVITE_TOKEN)}`,
+            {},
+            testEnv,
+        );
+        expect(invitePreviewRes.status).toBe(200);
+        const invitePreview = (await invitePreviewRes.json()) as {
+            email: string;
+        };
+        const acceptRes = await app.request(
+            '/api/invitations/accept',
+            {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Origin: 'http://localhost:5173',
+                },
+                body: JSON.stringify({
+                    token: DEV_INVITE_TOKEN,
+                    password: DEV_SEED_PASSWORD,
+                }),
+            },
+            testEnv,
+        );
+        expect(acceptRes.status).toBe(201);
+        secondMemberToken = await signIn(app, invitePreview.email);
     });
 
     it('erkennt gültige Bildformate anhand von Magic-Bytes und lehnt SVG/HTML/übergroße Dateien ab', () => {
@@ -156,7 +193,28 @@ describe('Phase 2.5 – Profilbilder (Magic-Bytes, R2-Storage & Auth-Schutz)', (
         ).toThrow(/512 KB/i);
     });
 
-    it('lädt Profilbild hoch, schützt Abruf per Auth, zeigt es in Directory/Kommentaren und bereinigt alte R2-Objekte', async () => {
+    it('lehnt übergroße HTTP-Uploads vor dem vollständigen Buffern mit 413 ab', async () => {
+        const hugeForm = new FormData();
+        hugeForm.append(
+            'file',
+            new File([new Uint8Array(MAX_AVATAR_SIZE_BYTES + 1024)], 'big.webp', {
+                type: 'image/webp',
+            }),
+        );
+        const res = await app.request(
+            '/api/me/avatar',
+            {
+                method: 'POST',
+                headers: { Authorization: `Bearer ${memberToken}` },
+                body: hugeForm,
+            },
+            testEnv,
+        );
+        expect(res.status).toBe(413);
+        expect(memoryStorage.store.size).toBe(0);
+    });
+
+    it('lädt Profilbild hoch, schützt Abruf per Auth & Status-RBAC, zeigt es in Directory/Kommentaren und bereinigt alte R2-Objekte', async () => {
         // 1. Gefälschtes SVG ablehnen
         const svgForm = new FormData();
         svgForm.append(
@@ -206,39 +264,210 @@ describe('Phase 2.5 – Profilbilder (Magic-Bytes, R2-Storage & Auth-Schutz)', (
         const unauthRes = await app.request(uploaded.avatarUrl, {}, testEnv);
         expect(unauthRes.status).toBe(401);
 
-        // 4. Eingeloggtes anderes Mitglied darf Profilbild abrufen
+        // 4. Reguläres anderes Mitglied darf Profilbild eines aktiven Mitglieds abrufen (mit no-store)
         const authAvatarRes = await app.request(
             uploaded.avatarUrl,
-            { headers: { Authorization: `Bearer ${boardToken}` } },
+            { headers: { Authorization: `Bearer ${secondMemberToken}` } },
             testEnv,
         );
         expect(authAvatarRes.status).toBe(200);
         expect(authAvatarRes.headers.get('content-type')).toBe('image/webp');
         expect(authAvatarRes.headers.get('x-content-type-options')).toBe('nosniff');
+        expect(authAvatarRes.headers.get('cache-control')).toBe('private, no-store');
 
-        // 5. Sichtbar in /api/me, /api/directory und /api/news/:id (Kommentar von Mira)
+        // 5. Sichtbar in /api/me, /api/directory (ohne PII/R2-Key) und /api/news/:id
         const meRes = await app.request(
             '/api/me',
             { headers: { Authorization: `Bearer ${memberToken}` } },
             testEnv,
         );
         const meBody = (await meRes.json()) as {
-            member: { avatarUrl: string | null };
+            member: { id: string; avatarUrl: string | null };
         };
         expect(meBody.member.avatarUrl).toBe(uploaded.avatarUrl);
 
+        const dirRes = await app.request(
+            '/api/directory',
+            { headers: { Authorization: `Bearer ${secondMemberToken}` } },
+            testEnv,
+        );
+        expect(dirRes.status).toBe(200);
+        const dirBody = (await dirRes.json()) as {
+            members: Array<Record<string, unknown>>;
+        };
+        const miraInDir = dirBody.members.find((m) => m.id === meBody.member.id);
+        expect(miraInDir).toBeDefined();
+        expect(miraInDir?.avatarUrl).toBe(uploaded.avatarUrl);
+        expect(Object.keys(miraInDir!).sort()).toEqual([
+            'avatarUrl',
+            'firstName',
+            'id',
+            'lastName',
+            'nameTag',
+            'voiceGroup',
+        ]);
+
         const newsRes = await app.request(
             '/api/news/00000000-0000-4000-8000-000000000321',
-            { headers: { Authorization: `Bearer ${boardToken}` } },
+            { headers: { Authorization: `Bearer ${secondMemberToken}` } },
             testEnv,
         );
         const newsBody = (await newsRes.json()) as {
-            comments: Array<{ authorName: string; authorAvatarUrl: string | null }>;
+            comments: Array<{
+                id: string;
+                authorName: string;
+                authorAvatarUrl: string | null;
+            }>;
         };
         const miraComment = newsBody.comments.find(
             (c) => c.authorName === 'Mira Tonleiter',
         );
         expect(miraComment?.authorAvatarUrl).toBe(uploaded.avatarUrl);
+
+        // 5b. Verborgener Kommentar unterdrückt authorAvatarUrl für reguläre Mitglieder, nicht für Board
+        const hideRes = await app.request(
+            `/api/board/news/comments/${miraComment!.id}/visibility`,
+            {
+                method: 'PATCH',
+                headers: {
+                    Authorization: `Bearer ${boardToken}`,
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    hidden: true,
+                    reason: 'Moderationstest',
+                }),
+            },
+            testEnv,
+        );
+        expect(hideRes.status).toBe(200);
+
+        const hiddenForMemberRes = await app.request(
+            '/api/news/00000000-0000-4000-8000-000000000321',
+            { headers: { Authorization: `Bearer ${secondMemberToken}` } },
+            testEnv,
+        );
+        const hiddenForMemberBody = (await hiddenForMemberRes.json()) as {
+            comments: Array<{
+                id: string;
+                body: string;
+                authorAvatarUrl: string | null;
+            }>;
+        };
+        const hiddenCommentMember = hiddenForMemberBody.comments.find(
+            (c) => c.id === miraComment!.id,
+        );
+        expect(hiddenCommentMember?.body).toBe('');
+        expect(hiddenCommentMember?.authorAvatarUrl).toBeNull();
+
+        const hiddenForBoardRes = await app.request(
+            '/api/news/00000000-0000-4000-8000-000000000321',
+            { headers: { Authorization: `Bearer ${boardToken}` } },
+            testEnv,
+        );
+        const hiddenForBoardBody = (await hiddenForBoardRes.json()) as {
+            comments: Array<{ id: string; authorAvatarUrl: string | null }>;
+        };
+        const hiddenCommentBoard = hiddenForBoardBody.comments.find(
+            (c) => c.id === miraComment!.id,
+        );
+        expect(hiddenCommentBoard?.authorAvatarUrl).toBe(uploaded.avatarUrl);
+
+        // 5c. Status-RBAC: reguläres Mitglied darf weder trial- noch left-Avatare abrufen; Owner & Board schon
+        const [trialMember] = await db
+            .select({ id: members.id })
+            .from(members)
+            .where(eq(members.status, 'trial'))
+            .limit(1);
+        expect(trialMember).toBeDefined();
+        const trialAvatar = await uploadMemberAvatar(
+            db,
+            memoryStorage.storage,
+            trialMember!.id,
+            FAKE_PNG,
+        );
+
+        const [leftMember] = await db
+            .select({ id: members.id })
+            .from(members)
+            .where(eq(members.status, 'left'))
+            .limit(1);
+        expect(leftMember).toBeDefined();
+        const leftAvatar = await uploadMemberAvatar(
+            db,
+            memoryStorage.storage,
+            leftMember!.id,
+            FAKE_PNG,
+        );
+
+        const memberReadTrialRes = await app.request(
+            trialAvatar.avatarUrl,
+            { headers: { Authorization: `Bearer ${secondMemberToken}` } },
+            testEnv,
+        );
+        expect(memberReadTrialRes.status).toBe(404);
+
+        const memberReadLeftRes = await app.request(
+            leftAvatar.avatarUrl,
+            { headers: { Authorization: `Bearer ${secondMemberToken}` } },
+            testEnv,
+        );
+        expect(memberReadLeftRes.status).toBe(404);
+
+        const boardReadTrialRes = await app.request(
+            trialAvatar.avatarUrl,
+            { headers: { Authorization: `Bearer ${boardToken}` } },
+            testEnv,
+        );
+        expect(boardReadTrialRes.status).toBe(200);
+
+        const boardReadLeftRes = await app.request(
+            leftAvatar.avatarUrl,
+            { headers: { Authorization: `Bearer ${boardToken}` } },
+            testEnv,
+        );
+        expect(boardReadLeftRes.status).toBe(200);
+
+        // Owner darf eigenen Avatar auch abrufen, wenn Status auf trial steht
+        await db
+            .update(members)
+            .set({ status: 'trial' })
+            .where(eq(members.id, meBody.member.id));
+        try {
+            const ownerReadOwnRes = await app.request(
+                uploaded.avatarUrl,
+                { headers: { Authorization: `Bearer ${memberToken}` } },
+                testEnv,
+            );
+            expect(ownerReadOwnRes.status).toBe(200);
+
+            const otherMemberReadTrialOwnRes = await app.request(
+                uploaded.avatarUrl,
+                { headers: { Authorization: `Bearer ${secondMemberToken}` } },
+                testEnv,
+            );
+            expect(otherMemberReadTrialOwnRes.status).toBe(404);
+        } finally {
+            await db
+                .update(members)
+                .set({ status: 'active' })
+                .where(eq(members.id, meBody.member.id));
+        }
+
+        // Test-Avatare für trial/left wieder aufräumen, damit die R2-Zählung unten exakt bleibt
+        await app.request(
+            `/api/board/news/comments/${miraComment!.id}/visibility`,
+            {
+                method: 'PATCH',
+                headers: {
+                    Authorization: `Bearer ${boardToken}`,
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ hidden: false }),
+            },
+            testEnv,
+        );
+        const objectsBeforeReplace = memoryStorage.store.size;
 
         // 6. Zweiter Upload (JPEG) ersetzt das alte R2-Objekt ohne Altlasten
         const jpegForm = new FormData();
@@ -256,7 +485,7 @@ describe('Phase 2.5 – Profilbilder (Magic-Bytes, R2-Storage & Auth-Schutz)', (
             testEnv,
         );
         expect(replaceRes.status).toBe(201);
-        expect(memoryStorage.store.size).toBe(1);
+        expect(memoryStorage.store.size).toBe(objectsBeforeReplace);
 
         // 7. Löschen entfernt R2-Objekt und setzt avatarUrl auf null
         const delRes = await app.request(
@@ -268,7 +497,7 @@ describe('Phase 2.5 – Profilbilder (Magic-Bytes, R2-Storage & Auth-Schutz)', (
             testEnv,
         );
         expect(delRes.status).toBe(200);
-        expect(memoryStorage.store.size).toBe(0);
+        expect(memoryStorage.store.size).toBe(objectsBeforeReplace - 1);
 
         const afterDelRes = await app.request(
             uploaded.avatarUrl,

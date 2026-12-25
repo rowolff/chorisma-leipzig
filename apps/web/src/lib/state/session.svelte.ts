@@ -15,8 +15,11 @@ class SessionStore {
 		return this.profile !== null;
 	}
 
-	async refresh(): Promise<MyProfileResponse | null> {
-		this.loading = true;
+	async refresh(options?: { silent?: boolean }): Promise<MyProfileResponse | null> {
+		const silent = options?.silent ?? false;
+		if (!silent) {
+			this.loading = true;
+		}
 		this.error = null;
 		try {
 			const data = await fetchMyProfile();
@@ -31,11 +34,26 @@ class SessionStore {
 				err instanceof Error
 					? err.message
 					: 'Verbindung zur API fehlgeschlagen.';
-			this.profile = null;
+			if (!silent) {
+				this.profile = null;
+			}
 			return null;
 		} finally {
-			this.loading = false;
+			if (!silent) {
+				this.loading = false;
+			}
 		}
+	}
+
+	setMemberAvatarUrl(avatarUrl: string | null): void {
+		if (!this.profile?.member) return;
+		this.profile = {
+			...this.profile,
+			member: {
+				...this.profile.member,
+				avatarUrl,
+			},
+		};
 	}
 
 	async logout(): Promise<void> {

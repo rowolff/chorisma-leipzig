@@ -13,10 +13,58 @@ import { recordAuditEvent } from '../services/audit-service.js';
 import {
     buildMemberAvatarUrl,
     deleteMemberAvatar,
+    MAX_AVATAR_SIZE_BYTES,
     uploadMemberAvatar,
 } from '../services/avatar-service.js';
 import { DomainError } from '../services/member-service.js';
 import type { AttachmentStorage } from '../services/news-service.js';
+
+const MAX_AVATAR_MULTIPART_BYTES = MAX_AVATAR_SIZE_BYTES + 64 * 1024;
+
+async function readBoundedBody(
+    request: Request,
+    maxBytes: number,
+): Promise<Uint8Array<ArrayBuffer> | null> {
+    const contentLengthHeader = request.headers.get('content-length');
+    if (contentLengthHeader !== null) {
+        const declared = Number(contentLengthHeader);
+        if (Number.isFinite(declared) && declared > maxBytes) {
+            return null;
+        }
+    }
+
+    if (!request.body) {
+        return new Uint8Array(new ArrayBuffer(0));
+    }
+
+    const reader = request.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+
+    try {
+        while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            if (!value) continue;
+            total += value.byteLength;
+            if (total > maxBytes) {
+                await reader.cancel().catch(() => undefined);
+                return null;
+            }
+            chunks.push(value);
+        }
+    } finally {
+        reader.releaseLock();
+    }
+
+    const merged = new Uint8Array(new ArrayBuffer(total));
+    let offset = 0;
+    for (const chunk of chunks) {
+        merged.set(chunk, offset);
+        offset += chunk.byteLength;
+    }
+    return merged;
+}
 
 export function createMeRoutes(
     getDb: (c: { env: AppBindings['Bindings'] }) => AppDb,
@@ -216,7 +264,25 @@ export function createMeRoutes(
             );
         }
 
-        const formData = await c.req.formData().catch(() => null);
+        const boundedBody = await readBoundedBody(
+            c.req.raw,
+            MAX_AVATAR_MULTIPART_BYTES,
+        );
+        if (boundedBody === null) {
+            return c.json(
+                { error: 'Profilbilder dürfen maximal 512 KB groß sein.' },
+                413,
+            );
+        }
+
+        const contentType = c.req.raw.headers.get('content-type');
+        const boundedReq = new Request(c.req.raw.url, {
+            method: 'POST',
+            headers: contentType ? { 'content-type': contentType } : undefined,
+            body: boundedBody,
+        });
+
+        const formData = await boundedReq.formData().catch(() => null);
         const fileEntry = formData?.get('file');
         if (
             !fileEntry ||
@@ -226,6 +292,13 @@ export function createMeRoutes(
             return c.json(
                 { error: 'Bitte ein Bild im Feld "file" hochladen.' },
                 400,
+            );
+        }
+
+        if (fileEntry.size > MAX_AVATAR_SIZE_BYTES) {
+            return c.json(
+                { error: 'Profilbilder dürfen maximal 512 KB groß sein.' },
+                413,
             );
         }
 

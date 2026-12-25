@@ -58,6 +58,7 @@
 	/>
 {:else}
 	<span
+		role={decorative ? undefined : 'img'}
 		aria-hidden={decorative ? 'true' : undefined}
 		aria-label={decorative ? undefined : `Kein Profilbild für ${name}`}
 		class="{sizeClasses} rounded-full inline-flex items-center justify-center font-bold bg-[var(--color-surface)] text-[var(--chorisma-steel)] border border-[var(--color-border-strong)] shrink-0 select-none"

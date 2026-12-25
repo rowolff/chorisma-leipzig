@@ -100,7 +100,7 @@ export function createDirectoryRoutes(
                 headers: {
                     'Content-Type': avatar.contentType,
                     'X-Content-Type-Options': 'nosniff',
-                    'Cache-Control': 'private, max-age=300',
+                    'Cache-Control': 'private, no-store',
                 },
             });
         } catch (err) {

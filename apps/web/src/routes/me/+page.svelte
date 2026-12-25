@@ -60,7 +60,7 @@
 				nameTag,
 				photoConsent,
 			});
-			await sessionStore.refresh();
+			await sessionStore.refresh({ silent: true });
 			statusMessage = 'Deine Änderungen wurden gespeichert.';
 		} catch (err) {
 			statusMessage =
@@ -81,7 +81,7 @@
 		try {
 			const prepared = await prepareAvatarImage(file);
 			const res = await uploadMyAvatar(prepared);
-			await sessionStore.refresh();
+			sessionStore.setMemberAvatarUrl(res.avatarUrl);
 			avatarMessage = `Profilbild gespeichert (${formatFileSize(res.sizeBytes)}).`;
 		} catch (err) {
 			avatarError =
@@ -101,7 +101,7 @@
 		avatarError = null;
 		try {
 			await deleteMyAvatar();
-			await sessionStore.refresh();
+			sessionStore.setMemberAvatarUrl(null);
 			avatarMessage = 'Profilbild wurde entfernt.';
 		} catch (err) {
 			avatarError =
