@@ -19,6 +19,7 @@
 	let photoConsent = $state(false);
 	let saving = $state(false);
 	let statusMessage = $state<string | null>(null);
+	let statusError = $state<string | null>(null);
 	let initialized = $state(false);
 
 	// Profilbild (Phase 2.5)
@@ -52,6 +53,7 @@
 		event.preventDefault();
 		saving = true;
 		statusMessage = null;
+		statusError = null;
 		try {
 			await updateMyProfile({
 				address,
@@ -63,7 +65,7 @@
 			await sessionStore.refresh({ silent: true });
 			statusMessage = 'Deine Änderungen wurden gespeichert.';
 		} catch (err) {
-			statusMessage =
+			statusError =
 				err instanceof Error ? err.message : 'Speichern fehlgeschlagen.';
 		} finally {
 			saving = false;
@@ -173,7 +175,7 @@
 			<div class="space-y-2.5 flex-1">
 				<div>
 					<h2 class="text-lg font-bold">Profilbild</h2>
-					<p class="text-xs text-[var(--color-ink-muted)] mt-0.5 leading-relaxed">
+					<p id="avatar-help" class="text-xs text-[var(--color-ink-muted)] mt-0.5 leading-relaxed">
 						Wird vor dem Upload automatisch quadratisch auf 256×256 px verkleinert
 						(EXIF-/GPS-Daten werden entfernt). Nur für eingeloggte Chormitglieder sichtbar.
 					</p>
@@ -192,6 +194,7 @@
 						<input
 							type="file"
 							accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
+							aria-describedby="avatar-help"
 							disabled={avatarBusy}
 							onchange={handleAvatarSelect}
 							class="sr-only"
@@ -213,11 +216,13 @@
 						{avatarError}
 					</p>
 				{/if}
-				{#if avatarMessage}
-					<p role="status" class="text-xs font-medium text-[var(--color-success)]">
-						{avatarMessage}
-					</p>
-				{/if}
+				<p
+					role="status"
+					aria-live="polite"
+					class={avatarMessage ? 'text-xs font-medium text-[var(--color-success)]' : 'sr-only'}
+				>
+					{avatarMessage ?? ''}
+				</p>
 			</div>
 		</section>
 
@@ -297,9 +302,18 @@
 				<span class="text-sm">Fotoerlaubnis für Vereinswebsite & Öffentlichkeitsarbeit</span>
 			</label>
 
-			{#if statusMessage}
-				<p class="text-sm font-medium text-[var(--color-info)]">{statusMessage}</p>
+			{#if statusError}
+				<p role="alert" class="text-sm font-medium text-[var(--color-danger)]">
+					{statusError}
+				</p>
 			{/if}
+			<p
+				role="status"
+				aria-live="polite"
+				class={statusMessage ? 'text-sm font-medium text-[var(--color-success)]' : 'sr-only'}
+			>
+				{statusMessage ?? ''}
+			</p>
 
 			<button
 				type="submit"
@@ -316,7 +330,7 @@
 		>
 			<div>
 				<h2 class="text-lg font-bold">Passwort ändern</h2>
-				<p class="text-xs text-[var(--color-ink-muted)] mt-0.5">
+				<p id="pw-change-hint" class="text-xs text-[var(--color-ink-muted)] mt-0.5">
 					Mindestens 10 Zeichen. Aus Sicherheitsgründen wird dein aktuelles Passwort geprüft.
 				</p>
 			</div>
@@ -343,6 +357,7 @@
 						required
 						minlength={10}
 						autocomplete="new-password"
+						ariaDescribedby="pw-change-hint"
 						bind:value={newPassword}
 					/>
 				</div>
@@ -376,11 +391,13 @@
 					{passwordError}
 				</p>
 			{/if}
-			{#if passwordMessage}
-				<p class="text-sm font-medium text-[var(--color-success)]">
-					{passwordMessage}
-				</p>
-			{/if}
+			<p
+				role="status"
+				aria-live="polite"
+				class={passwordMessage ? 'text-sm font-medium text-[var(--color-success)]' : 'sr-only'}
+			>
+				{passwordMessage ?? ''}
+			</p>
 
 			<button
 				type="submit"

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { CURRENT_PRIVACY_POLICY_VERSION, IMPRINT_INFO } from '@chorisma/shared';
 
 	interface Props {
@@ -7,16 +8,63 @@
 	}
 
 	let { open, onAccept }: Props = $props();
+
+	let dialogEl = $state<HTMLDivElement | null>(null);
+
+	function getFocusableElements(container: HTMLElement): HTMLElement[] {
+		return Array.from(
+			container.querySelectorAll<HTMLElement>(
+				'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+			),
+		).filter((el) => el.offsetParent !== null);
+	}
+
+	function handleKeydown(event: KeyboardEvent) {
+		if (event.key !== 'Tab' || !dialogEl) return;
+		const focusables = getFocusableElements(dialogEl);
+		if (focusables.length === 0) {
+			event.preventDefault();
+			dialogEl.focus();
+			return;
+		}
+		const first = focusables[0]!;
+		const last = focusables[focusables.length - 1]!;
+		const active = document.activeElement as HTMLElement | null;
+
+		if (event.shiftKey) {
+			if (!active || active === first || active === dialogEl) {
+				event.preventDefault();
+				last.focus();
+			}
+		} else if (active === last) {
+			event.preventDefault();
+			first.focus();
+		}
+	}
+
+	$effect(() => {
+		if (open) {
+			void tick().then(() => {
+				dialogEl?.focus();
+			});
+		}
+	});
 </script>
 
 {#if open}
 	<div
-		role="dialog"
-		aria-modal="true"
-		aria-labelledby="privacy-modal-title"
 		class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 p-3 sm:p-6"
 	>
-		<div class="w-full max-w-lg bg-[var(--color-canvas)] border border-[var(--color-border-strong)] p-5 sm:p-6 space-y-4 max-h-[90dvh] overflow-y-auto">
+		<div
+			bind:this={dialogEl}
+			role="dialog"
+			aria-modal="true"
+			aria-labelledby="privacy-modal-title"
+			aria-describedby="privacy-modal-desc"
+			tabindex="-1"
+			onkeydown={handleKeydown}
+			class="w-full max-w-lg bg-[var(--color-canvas)] border border-[var(--color-border-strong)] p-5 sm:p-6 space-y-4 max-h-[90dvh] overflow-y-auto focus:outline-none"
+		>
 			<div class="border-l-4 border-[var(--chorisma-steel)] pl-3">
 				<p class="text-xs font-bold uppercase tracking-wider text-[var(--chorisma-steel)]">
 					Datenschutzhinweis ({CURRENT_PRIVACY_POLICY_VERSION})
@@ -26,7 +74,7 @@
 				</h2>
 			</div>
 
-			<div class="text-sm text-[var(--color-ink)] space-y-2.5 leading-relaxed">
+			<div id="privacy-modal-desc" class="text-sm text-[var(--color-ink)] space-y-2.5 leading-relaxed">
 				<p>
 					Diese App wird vom <strong>{IMPRINT_INFO.organizationName}</strong> ausschließlich
 					für die interne Mitglieder-, Proben- und Vereinsverwaltung betrieben.

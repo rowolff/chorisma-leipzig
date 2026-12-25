@@ -35,12 +35,18 @@
 			wir dir einen Link zum Zurücksetzen.
 		</p>
 
-		{#if sent}
-			<div class="p-4 bg-[var(--color-success-bg)] text-[var(--color-success)] text-sm">
+		<div
+			role="status"
+			aria-live="polite"
+			class={sent ? 'p-4 bg-[var(--color-success-bg)] text-[var(--color-success)] text-sm' : 'sr-only'}
+		>
+			{#if sent}
 				Falls ein Konto für <strong>{email}</strong> existiert, wurde ein
 				Reset-Link versendet (im lokalen Modus in der API-Konsole sichtbar).
-			</div>
-		{:else}
+			{/if}
+		</div>
+
+		{#if !sent}
 			{#if errorMessage}
 				<div
 					role="alert"
@@ -59,6 +65,7 @@
 						id="reset-email"
 						type="email"
 						required
+						autocomplete="email"
 						bind:value={email}
 						class="w-full min-h-[44px] px-3 bg-[var(--color-surface)] border border-[var(--color-border-strong)]"
 					/>

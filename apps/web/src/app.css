@@ -37,6 +37,39 @@
 		outline: 3px solid var(--color-focus);
 		outline-offset: 2px;
 	}
+
+	main:focus {
+		outline: none;
+	}
+}
+
+.skip-link {
+	position: absolute;
+	left: 0.75rem;
+	top: -100px;
+	z-index: 60;
+	padding: 0.625rem 1rem;
+	background: var(--color-primary);
+	color: var(--color-ink-inverse);
+	font-size: 0.875rem;
+	font-weight: 600;
+	text-decoration: none;
+	border: 2px solid var(--color-canvas);
+}
+
+.skip-link:focus {
+	top: 0.75rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
+	}
 }
 
 .chorisma-container {

@@ -21,7 +21,28 @@
 	let qrDataUrl = $state<string | null>(null);
 	let copied = $state(false);
 	let busyMemberId = $state<string | null>(null);
-	let activeTab = $state<'present' | 'excused' | 'unexcused' | 'trials'>('unexcused');
+	const TAB_ORDER = ['present', 'excused', 'unexcused', 'trials'] as const;
+	type RehearsalTab = (typeof TAB_ORDER)[number];
+	let activeTab = $state<RehearsalTab>('unexcused');
+
+	function handleTabKeydown(event: KeyboardEvent, current: RehearsalTab) {
+		const idx = TAB_ORDER.indexOf(current);
+		let nextIdx: number | null = null;
+		if (event.key === 'ArrowRight') {
+			nextIdx = (idx + 1) % TAB_ORDER.length;
+		} else if (event.key === 'ArrowLeft') {
+			nextIdx = (idx - 1 + TAB_ORDER.length) % TAB_ORDER.length;
+		} else if (event.key === 'Home') {
+			nextIdx = 0;
+		} else if (event.key === 'End') {
+			nextIdx = TAB_ORDER.length - 1;
+		}
+		if (nextIdx === null) return;
+		event.preventDefault();
+		const nextTab = TAB_ORDER[nextIdx]!;
+		activeTab = nextTab;
+		document.getElementById(`tab-${nextTab}`)?.focus();
+	}
 
 	async function loadDetail() {
 		if (!rehearsalId) return;
@@ -96,7 +117,7 @@
 	</div>
 
 	{#if error}
-		<div class="p-3 bg-[var(--color-danger-bg)] text-[var(--color-danger)] text-sm">
+		<div role="alert" class="p-3 bg-[var(--color-danger-bg)] text-[var(--color-danger)] text-sm">
 			{error}
 		</div>
 	{/if}
@@ -132,10 +153,16 @@
 				</div>
 
 				<!-- Kategorie-Tabs -->
-				<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+				<div role="tablist" aria-label="Anwesenheitskategorien" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
 					<button
 						type="button"
+						role="tab"
+						id="tab-present"
+						tabindex={activeTab === 'present' ? 0 : -1}
+						aria-selected={activeTab === 'present'}
+						aria-controls="rehearsal-tabpanel"
 						onclick={() => (activeTab = 'present')}
+						onkeydown={(e) => handleTabKeydown(e, 'present')}
 						class="min-h-[44px] px-3 text-sm font-semibold cursor-pointer border {activeTab === 'present'
 							? 'bg-[var(--color-success)] text-white border-[var(--color-success)]'
 							: 'bg-[var(--color-canvas)] border-[var(--color-border)]'}"
@@ -144,7 +171,13 @@
 					</button>
 					<button
 						type="button"
+						role="tab"
+						id="tab-excused"
+						tabindex={activeTab === 'excused' ? 0 : -1}
+						aria-selected={activeTab === 'excused'}
+						aria-controls="rehearsal-tabpanel"
 						onclick={() => (activeTab = 'excused')}
+						onkeydown={(e) => handleTabKeydown(e, 'excused')}
 						class="min-h-[44px] px-3 text-sm font-semibold cursor-pointer border {activeTab === 'excused'
 							? 'bg-[var(--chorisma-amber)] text-[var(--color-ink)] border-[var(--chorisma-amber)]'
 							: 'bg-[var(--color-canvas)] border-[var(--color-border)]'}"
@@ -153,7 +186,13 @@
 					</button>
 					<button
 						type="button"
+						role="tab"
+						id="tab-unexcused"
+						tabindex={activeTab === 'unexcused' ? 0 : -1}
+						aria-selected={activeTab === 'unexcused'}
+						aria-controls="rehearsal-tabpanel"
 						onclick={() => (activeTab = 'unexcused')}
+						onkeydown={(e) => handleTabKeydown(e, 'unexcused')}
 						class="min-h-[44px] px-3 text-sm font-semibold cursor-pointer border {activeTab === 'unexcused'
 							? 'bg-[var(--color-danger)] text-white border-[var(--color-danger)]'
 							: 'bg-[var(--color-canvas)] border-[var(--color-border)]'}"
@@ -162,9 +201,15 @@
 					</button>
 					<button
 						type="button"
+						role="tab"
+						id="tab-trials"
+						tabindex={activeTab === 'trials' ? 0 : -1}
+						aria-selected={activeTab === 'trials'}
+						aria-controls="rehearsal-tabpanel"
 						onclick={() => (activeTab = 'trials')}
+						onkeydown={(e) => handleTabKeydown(e, 'trials')}
 						class="min-h-[44px] px-3 text-sm font-semibold cursor-pointer border {activeTab === 'trials'
-							? 'bg-[var(--chorisma-purple)] text-white border-[var(--chorisma-purple)]'
+							? 'bg-[var(--chorisma-purple)] text-black border-[var(--chorisma-purple)]'
 							: 'bg-[var(--color-canvas)] border-[var(--color-border)]'}"
 					>
 						Schnupperer ({detail.trials.length})
@@ -172,7 +217,13 @@
 				</div>
 
 				<!-- Tab-Inhalt -->
-				<div class="border border-[var(--color-border)] divide-y divide-[var(--color-border)] bg-[var(--color-canvas)]">
+				<div
+					id="rehearsal-tabpanel"
+					role="tabpanel"
+					tabindex="0"
+					aria-labelledby="tab-{activeTab}"
+					class="border border-[var(--color-border)] divide-y divide-[var(--color-border)] bg-[var(--color-canvas)]"
+				>
 					{#if activeTab === 'present'}
 						{#if detail.present.length === 0}
 							<p class="p-4 text-sm text-[var(--color-ink-muted)]">
@@ -198,6 +249,7 @@
 									<button
 										type="button"
 										disabled={busyMemberId === m.memberId}
+										aria-label="Rückgängig: Check-in für {m.firstName} {m.lastName}"
 										onclick={() => toggleCheckin(m.memberId, false)}
 										class="min-h-[38px] px-3 text-xs font-medium border border-[var(--color-border-strong)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] cursor-pointer"
 									>
@@ -230,6 +282,7 @@
 									<button
 										type="button"
 										disabled={busyMemberId === m.memberId}
+										aria-label="Doch da (Check-in) für {m.firstName} {m.lastName}"
 										onclick={() => toggleCheckin(m.memberId, true)}
 										class="min-h-[38px] px-3 text-xs font-semibold bg-[var(--color-primary)] text-white cursor-pointer"
 									>
@@ -260,6 +313,7 @@
 									<button
 										type="button"
 										disabled={busyMemberId === m.memberId}
+										aria-label="1-Klick-Check-in für {m.firstName} {m.lastName}"
 										onclick={() => toggleCheckin(m.memberId, true)}
 										class="min-h-[40px] px-3.5 text-xs font-semibold bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-white cursor-pointer"
 									>
@@ -290,6 +344,7 @@
 									<button
 										type="button"
 										disabled={busyMemberId === t.memberId}
+										aria-label="{t.checkedInAt ? 'Austragen' : 'Anwesend setzen'}: {t.firstName} {t.lastName}"
 										onclick={() => toggleCheckin(t.memberId, !t.checkedInAt)}
 										class="min-h-[40px] px-3.5 text-xs font-semibold cursor-pointer {t.checkedInAt
 											? 'border border-[var(--color-border-strong)] bg-[var(--color-surface)]'
@@ -330,6 +385,9 @@
 				</div>
 
 				<div class="space-y-2">
+					<span class="sr-only" role="status" aria-live="polite">
+						{copied ? 'Check-in-Link wurde in die Zwischenablage kopiert.' : ''}
+					</span>
 					<button
 						type="button"
 						onclick={copyUrl}

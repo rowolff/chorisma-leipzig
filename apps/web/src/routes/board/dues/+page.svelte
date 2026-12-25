@@ -145,6 +145,7 @@
 			</select>
 			<button
 				type="button"
+				aria-expanded={showRollover}
 				onclick={() => (showRollover = !showRollover)}
 				class="min-h-[42px] px-4 bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-white text-sm font-semibold cursor-pointer"
 			>
@@ -217,13 +218,15 @@
 		</form>
 	{/if}
 
-	{#if feedback}
-		<div class="p-3 bg-[var(--color-success-bg)] text-[var(--color-success)] text-sm">
-			{feedback}
-		</div>
-	{/if}
+	<div
+		role="status"
+		aria-live="polite"
+		class={feedback ? 'p-3 bg-[var(--color-success-bg)] text-[var(--color-success)] text-sm' : 'sr-only'}
+	>
+		{feedback ?? ''}
+	</div>
 	{#if error}
-		<div class="p-3 bg-[var(--color-danger-bg)] text-[var(--color-danger)] text-sm">
+		<div role="alert" class="p-3 bg-[var(--color-danger-bg)] text-[var(--color-danger)] text-sm">
 			{error}
 		</div>
 	{/if}
@@ -285,6 +288,8 @@
 								{/if}
 								<button
 									type="button"
+									aria-expanded={activeAssessmentId === item.assessmentId}
+									aria-label="Zahlung für {item.firstName} {item.lastName} erfassen"
 									onclick={() => {
 										activeAssessmentId =
 											activeAssessmentId === item.assessmentId
@@ -311,10 +316,11 @@
 										<button
 											type="button"
 											title="Zahlung stornieren"
+											aria-label="Zahlung vom {formatIsoDateDe(p.paidAt)} über {formatCentsEur(p.amountCents)} für {item.firstName} {item.lastName} stornieren"
 											onclick={() => handleDeletePayment(p.id)}
 											class="text-[var(--color-danger)] font-bold ml-1 cursor-pointer"
 										>
-											×
+											<span aria-hidden="true">×</span>
 										</button>
 									</span>
 								{/each}
@@ -324,11 +330,13 @@
 						{#if activeAssessmentId === item.assessmentId}
 							<form
 								onsubmit={handleRecordPayment}
+								aria-label="Zahlung für {item.firstName} {item.lastName} verbuchen"
 								class="p-3 bg-[var(--color-surface)] border border-[var(--color-border)] grid gap-2 sm:grid-cols-4"
 							>
 								<input
 									type="text"
 									required
+									aria-label="Betrag in Euro"
 									bind:value={payEuro}
 									placeholder="Betrag in € (z. B. 100.00)"
 									class="min-h-[38px] px-2.5 bg-white border border-[var(--color-border-strong)] text-xs"
@@ -336,11 +344,13 @@
 								<input
 									type="date"
 									required
+									aria-label="Zahlungsdatum"
 									bind:value={payDate}
 									class="min-h-[38px] px-2.5 bg-white border border-[var(--color-border-strong)] text-xs"
 								/>
 								<input
 									type="text"
+									aria-label="Verwendungszweck (optional)"
 									bind:value={payRef}
 									placeholder="Verwendungszweck (optional)"
 									class="min-h-[38px] px-2.5 bg-white border border-[var(--color-border-strong)] text-xs"

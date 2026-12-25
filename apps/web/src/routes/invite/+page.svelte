@@ -100,6 +100,14 @@
 		</p>
 		<h1 class="text-2xl font-bold mb-4">Zugang aktivieren</h1>
 
+		<div role="status" aria-live="polite" class="sr-only">
+			{#if loading}
+				Prüfe Einladungslink …
+			{:else if activatedEmail}
+				Dein Zugang für {activatedEmail} wurde erfolgreich aktiviert.
+			{/if}
+		</div>
+
 		{#if loading}
 			<p class="text-sm text-[var(--color-ink-muted)]">Prüfe Einladungslink …</p>
 		{:else if activatedEmail}
@@ -184,8 +192,13 @@
 					/>
 					<span>
 						Ich habe die
-						<a href="/datenschutz" target="_blank" class="font-semibold underline">
-							Datenschutzerklärung
+						<a
+							href="/datenschutz"
+							target="_blank"
+							rel="noopener noreferrer"
+							class="font-semibold underline"
+						>
+							Datenschutzerklärung<span class="sr-only"> (öffnet in neuem Tab)</span>
 						</a>
 						zur Kenntnis genommen.
 					</span>

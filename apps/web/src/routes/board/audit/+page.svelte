@@ -66,7 +66,9 @@
 	</div>
 
 	<div class="flex flex-wrap items-center justify-between gap-3">
+		<label for="audit-search" class="sr-only">Audit-Log filtern</label>
 		<input
+			id="audit-search"
 			type="search"
 			bind:value={query}
 			placeholder="Filtern nach Aktion, Nutzer oder Beschreibung …"
@@ -97,10 +99,10 @@
 			<table class="w-full text-left border-collapse text-xs">
 				<thead>
 					<tr class="bg-[var(--color-surface)] border-b border-[var(--color-border)] text-[var(--color-ink-muted)]">
-						<th class="py-2.5 px-3 font-semibold">Zeitpunkt</th>
-						<th class="py-2.5 px-3 font-semibold">Aktion</th>
-						<th class="py-2.5 px-3 font-semibold">Akteur</th>
-						<th class="py-2.5 px-3 font-semibold">Beschreibung</th>
+						<th scope="col" class="py-2.5 px-3 font-semibold">Zeitpunkt</th>
+						<th scope="col" class="py-2.5 px-3 font-semibold">Aktion</th>
+						<th scope="col" class="py-2.5 px-3 font-semibold">Akteur</th>
+						<th scope="col" class="py-2.5 px-3 font-semibold">Beschreibung</th>
 					</tr>
 				</thead>
 				<tbody>

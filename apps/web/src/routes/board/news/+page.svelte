@@ -206,13 +206,15 @@
 		</div>
 	{/if}
 
-	{#if feedback}
-		<div
-			class="p-3.5 text-sm bg-[var(--color-success-bg)] text-[var(--color-success)] border border-[var(--color-success)]/30"
-		>
-			{feedback}
-		</div>
-	{/if}
+	<div
+		role="status"
+		aria-live="polite"
+		class={feedback
+			? 'p-3.5 text-sm bg-[var(--color-success-bg)] text-[var(--color-success)] border border-[var(--color-success)]/30'
+			: 'sr-only'}
+	>
+		{feedback ?? ''}
+	</div>
 
 	<form
 		onsubmit={handleSubmit}
@@ -346,6 +348,7 @@
 								</span>
 								<button
 									type="button"
+									aria-label="PDF-Anhang {att.fileName} entfernen"
 									onclick={() => removeDraftAttachment(att.id)}
 									class="text-[var(--color-danger)] font-semibold hover:underline cursor-pointer bg-transparent border-0"
 								>
@@ -466,6 +469,7 @@
 						<div class="flex flex-wrap items-center gap-2 shrink-0 text-xs">
 							<button
 								type="button"
+								aria-label="Beitrag „{post.title}“ {post.pinned ? 'vom Anpinnen lösen' : 'oben anpinnen'}"
 								onclick={() => togglePin(post)}
 								class="min-h-[34px] px-2.5 border border-[var(--color-border-strong)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] cursor-pointer"
 							>
@@ -473,6 +477,7 @@
 							</button>
 							<button
 								type="button"
+								aria-label="Beitrag „{post.title}“ bearbeiten"
 								onclick={() => startEdit(post)}
 								class="min-h-[34px] px-2.5 border border-[var(--color-border-strong)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] cursor-pointer"
 							>
@@ -480,6 +485,7 @@
 							</button>
 							<button
 								type="button"
+								aria-label="Beitrag „{post.title}“ löschen"
 								onclick={() => handleDelete(post)}
 								class="min-h-[34px] px-2.5 border border-[var(--color-danger)]/40 text-[var(--color-danger)] bg-[var(--color-danger-bg)] hover:opacity-85 cursor-pointer"
 							>

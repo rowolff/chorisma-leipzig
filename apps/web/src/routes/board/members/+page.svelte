@@ -255,6 +255,7 @@
 		</div>
 		<button
 			type="button"
+			aria-expanded={showCreateForm}
 			onclick={() => (showCreateForm = !showCreateForm)}
 			class="min-h-[42px] px-4 bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-white text-sm font-semibold cursor-pointer"
 		>
@@ -265,11 +266,13 @@
 	{#if showCreateForm}
 		<form
 			onsubmit={handleCreateMember}
+			aria-label="Neues Mitglied anlegen"
 			class="border border-[var(--color-border)] bg-[var(--color-surface)] p-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5"
 		>
 			<input
 				type="text"
 				required
+				aria-label="Vorname"
 				bind:value={newFirstName}
 				placeholder="Vorname *"
 				class="min-h-[42px] px-3 bg-white border border-[var(--color-border-strong)] text-sm"
@@ -277,11 +280,13 @@
 			<input
 				type="text"
 				required
+				aria-label="Nachname"
 				bind:value={newLastName}
 				placeholder="Nachname *"
 				class="min-h-[42px] px-3 bg-white border border-[var(--color-border-strong)] text-sm"
 			/>
 			<select
+				aria-label="Stimmgruppe"
 				bind:value={newVoiceGroup}
 				class="min-h-[42px] px-3 bg-white border border-[var(--color-border-strong)] text-sm"
 			>
@@ -291,6 +296,7 @@
 			</select>
 			<input
 				type="email"
+				aria-label="E-Mail-Adresse"
 				bind:value={newEmail}
 				placeholder="E-Mail"
 				class="min-h-[42px] px-3 bg-white border border-[var(--color-border-strong)] text-sm"
@@ -304,9 +310,10 @@
 		</form>
 	{/if}
 
-	<div class="grid gap-3 sm:grid-cols-3">
+	<div class="grid gap-3 sm:grid-cols-3" role="search" aria-label="Mitglieder durchsuchen und filtern">
 		<input
 			type="search"
+			aria-label="Name, Mitgliedsnummer oder E-Mail suchen"
 			bind:value={searchQuery}
 			placeholder="Name, Nr. oder E-Mail suchen …"
 			class="min-h-[42px] px-3 bg-[var(--color-surface)] border border-[var(--color-border-strong)] text-sm"
@@ -335,18 +342,24 @@
 		</select>
 	</div>
 
-	{#if feedback}
-		<div class="p-3 bg-[var(--color-success-bg)] text-[var(--color-success)] text-sm space-y-1">
+	<div
+		role="status"
+		aria-live="polite"
+		class={feedback
+			? 'p-3 bg-[var(--color-success-bg)] text-[var(--color-success)] text-sm space-y-1'
+			: 'sr-only'}
+	>
+		{#if feedback}
 			<p class="font-medium">{feedback}</p>
 			{#if createdInviteUrl}
 				<p class="text-xs break-all">
 					Einladungslink: <code class="bg-white/70 px-1.5 py-0.5">{createdInviteUrl}</code>
 				</p>
 			{/if}
-		</div>
-	{/if}
+		{/if}
+	</div>
 	{#if error}
-		<div class="p-3 bg-[var(--color-danger-bg)] text-[var(--color-danger)] text-sm">
+		<div role="alert" class="p-3 bg-[var(--color-danger-bg)] text-[var(--color-danger)] text-sm">
 			{error}
 		</div>
 	{/if}
@@ -354,14 +367,24 @@
 	<div class="grid gap-5 lg:grid-cols-[1fr_400px]">
 		<!-- Mitgliederliste -->
 		<div class="border border-[var(--color-border)] divide-y divide-[var(--color-border)] bg-[var(--color-canvas)] self-start">
-			{#if loading}
-				<p class="p-4 text-sm text-[var(--color-ink-muted)]">Lade Mitglieder …</p>
-			{:else if members.length === 0}
-				<p class="p-4 text-sm text-[var(--color-ink-muted)]">Keine Treffer.</p>
-			{:else}
+			<p
+				role="status"
+				aria-live="polite"
+				class={loading || members.length === 0 ? 'p-4 text-sm text-[var(--color-ink-muted)]' : 'sr-only'}
+			>
+				{#if loading}
+					Lade Mitglieder …
+				{:else if members.length === 0}
+					Keine Treffer.
+				{:else}
+					{members.length} Mitglieder geladen.
+				{/if}
+			</p>
+			{#if !loading && members.length > 0}
 				{#each members as m (m.id)}
 					<button
 						type="button"
+						aria-pressed={selectedId === m.id}
 						onclick={() => openDetail(m.id)}
 						class="w-full text-left p-3.5 flex items-center justify-between gap-3 hover:bg-[var(--color-surface)] cursor-pointer {selectedId === m.id
 							? 'bg-[var(--color-primary-soft)]'
@@ -484,6 +507,7 @@
 								<input
 									type="text"
 									readonly
+									aria-label="Persönlicher Einladungslink"
 									value={createdInviteUrl}
 									class="w-full px-2 py-1.5 bg-white text-[var(--color-ink)] border border-[var(--color-border-strong)] font-mono text-[11px]"
 								/>
@@ -508,6 +532,7 @@
 										</span>
 										<button
 											type="button"
+											aria-label="Einladung ({ROLE_LABELS[inv.role]}) widerrufen"
 											onclick={() => handleRevokeInvite(inv.id)}
 											class="text-[var(--color-danger)] font-semibold hover:underline cursor-pointer bg-transparent border-0"
 										>
@@ -607,6 +632,7 @@
 						Statuswechsel / Pausieren / Austritt
 					</h3>
 					<select
+						aria-label="Neuer Mitgliedsstatus"
 						bind:value={nextStatus}
 						class="w-full min-h-[38px] px-2 bg-[var(--color-surface)] border border-[var(--color-border-strong)]"
 					>
@@ -617,6 +643,7 @@
 					</select>
 					<input
 						type="text"
+						aria-label="Grund oder Notiz für Statuswechsel"
 						bind:value={statusReason}
 						placeholder="Grund / Notiz (optional)"
 						class="w-full min-h-[38px] px-2.5 bg-[var(--color-surface)] border border-[var(--color-border-strong)]"

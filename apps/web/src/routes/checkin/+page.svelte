@@ -46,11 +46,21 @@
 			QR-Proben-Check-in
 		</p>
 
+		<div role="status" aria-live="polite" class="sr-only">
+			{#if checking}
+				Check-in läuft. Deine Anwesenheit wird gerade eingetragen.
+			{:else if result}
+				Eingecheckt für {result.title} am {formatIsoDateDe(result.rehearsalDate)}.
+			{/if}
+		</div>
+
 		{#if checking}
-			<h1 class="text-2xl font-bold">Check-in läuft …</h1>
-			<p class="text-sm text-[var(--color-ink-muted)]">
-				Deine Anwesenheit wird gerade eingetragen.
-			</p>
+			<div>
+				<h1 class="text-2xl font-bold">Check-in läuft …</h1>
+				<p class="text-sm text-[var(--color-ink-muted)] mt-2">
+					Deine Anwesenheit wird gerade eingetragen.
+				</p>
+			</div>
 		{:else if result}
 			<div class="p-4 bg-[var(--color-success-bg)] text-[var(--color-success)]">
 				<h1 class="text-2xl font-bold">Eingecheckt!</h1>
@@ -80,7 +90,7 @@
 				role="alert"
 				class="p-4 bg-[var(--color-danger-bg)] text-[var(--color-danger)] text-sm"
 			>
-				<p class="font-bold text-base mb-1">Check-in nicht möglich</p>
+				<h1 class="font-bold text-lg text-[var(--color-danger)] mb-1">Check-in nicht möglich</h1>
 				<p>{errorMessage}</p>
 			</div>
 			<div class="flex flex-col gap-2">

@@ -107,7 +107,7 @@
 			Die technische Fehlerübersicht ist ausschließlich für Admins freigegeben.
 		</div>
 	{:else if error}
-		<div class="p-3 bg-[var(--color-danger-bg)] text-[var(--color-danger)] text-sm">
+		<div role="alert" class="p-3 bg-[var(--color-danger-bg)] text-[var(--color-danger)] text-sm">
 			{error}
 		</div>
 	{:else if loading}
@@ -163,6 +163,7 @@
 								{#if entry.stack}
 									<button
 										type="button"
+										aria-expanded={expandedId === entry.id}
 										onclick={() =>
 											(expandedId = expandedId === entry.id ? null : entry.id)}
 										class="min-h-[34px] px-2.5 text-xs border border-[var(--color-border-strong)] bg-[var(--color-surface)] cursor-pointer"
@@ -173,6 +174,7 @@
 								<button
 									type="button"
 									disabled={busy}
+									aria-label="Fehlerlog vom {new Date(entry.createdAt).toLocaleString('de-DE')} löschen"
 									onclick={() => handleDelete(entry.id)}
 									class="min-h-[34px] px-2.5 text-xs text-[var(--color-danger)] border border-[var(--color-danger)]/30 bg-[var(--color-danger-bg)] cursor-pointer"
 								>

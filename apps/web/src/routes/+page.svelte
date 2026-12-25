@@ -85,7 +85,9 @@
 	}
 
 	function categoryBadgeTextClass(cat: NewsCategory): string {
-		return cat === 'rehearsal' ? 'text-white' : 'text-[var(--color-ink)]';
+		if (cat === 'rehearsal') return 'text-white';
+		if (cat === 'concert') return 'text-black';
+		return 'text-[var(--color-ink)]';
 	}
 
 	$effect(() => {
@@ -187,6 +189,7 @@
 			>
 				<span>{CHOIR_RESOURCES.sheetMusicAndLearningFiles.label}</span>
 				<span aria-hidden="true">↗</span>
+				<span class="sr-only"> (öffnet in neuem Tab)</span>
 			</a>
 		</section>
 
@@ -242,6 +245,7 @@
 						<button
 							type="button"
 							disabled={rsvpBusy}
+							aria-pressed={nextRehearsal.myRsvpStatus === 'attending'}
 							onclick={async () => {
 								const ok = await updateRsvp('attending');
 								if (ok) showNoteInput = false;
@@ -255,6 +259,7 @@
 						<button
 							type="button"
 							disabled={rsvpBusy}
+							aria-pressed={nextRehearsal.myRsvpStatus === 'excused'}
 							onclick={() => updateRsvp('excused')}
 							class="min-h-[40px] px-3.5 text-xs sm:text-sm font-semibold cursor-pointer border transition-colors {nextRehearsal.myRsvpStatus === 'excused'
 								? 'bg-[var(--color-warning-bg)] text-[var(--color-warning)] border-[var(--color-warning)]'
@@ -356,7 +361,7 @@
 					{#if canManageNews}
 						<a
 							href="/board/news"
-							class="min-h-[38px] px-3.5 inline-flex items-center text-xs font-semibold bg-[var(--chorisma-purple)] text-[var(--color-ink)] no-underline hover:opacity-90"
+							class="min-h-[38px] px-3.5 inline-flex items-center text-xs font-semibold bg-[var(--chorisma-purple)] text-black no-underline hover:opacity-90"
 						>
 							+ Beitrag verwalten
 						</a>
@@ -379,47 +384,52 @@
 					Aktuell gibt es noch keine News-Beiträge.
 				</div>
 			{:else}
-				<div class="divide-y divide-[var(--color-border)] border border-[var(--color-border)] bg-[var(--color-canvas)]">
+				<ul
+					role="list"
+					class="divide-y divide-[var(--color-border)] border border-[var(--color-border)] bg-[var(--color-canvas)] list-none m-0 p-0"
+				>
 					{#each newsPosts as post (post.id)}
-						<a
-							href="/news/{post.id}"
-							class="block p-4 hover:bg-[var(--color-surface)] no-underline transition-colors"
-							style="border-left: 4px solid {categoryAccent(post.category)}"
-						>
-							<div class="flex flex-wrap items-center justify-between gap-2">
-								<div class="flex flex-wrap items-center gap-2 text-xs">
-									<span
-										class="px-2 py-0.5 font-semibold {categoryBadgeTextClass(post.category)}"
-										style="background: {categoryAccent(post.category)}"
-									>
-										{NEWS_CATEGORY_LABELS[post.category]}
-									</span>
-									{#if post.pinned}
-										<span class="px-2 py-0.5 font-semibold bg-[var(--color-warning-bg)] text-[var(--color-warning)]">
-											Angepinnt
+						<li>
+							<a
+								href="/news/{post.id}"
+								class="block p-4 hover:bg-[var(--color-surface)] no-underline transition-colors"
+								style="border-left: 4px solid {categoryAccent(post.category)}"
+							>
+								<div class="flex flex-wrap items-center justify-between gap-2">
+									<div class="flex flex-wrap items-center gap-2 text-xs">
+										<span
+											class="px-2 py-0.5 font-semibold {categoryBadgeTextClass(post.category)}"
+											style="background: {categoryAccent(post.category)}"
+										>
+											{NEWS_CATEGORY_LABELS[post.category]}
 										</span>
-									{/if}
-									<span class="text-[var(--color-ink-muted)]">
-										{formatNewsDate(post.publishedAt)} · {post.authorName}
-									</span>
-								</div>
-								<div class="flex items-center gap-2 text-xs text-[var(--color-ink-muted)]">
-									{#if post.attachments.length > 0}
-										<span class="px-1.5 py-0.5 bg-[var(--color-danger-bg)] text-[var(--color-danger)] font-semibold text-[11px]">
-											{post.attachments.length} PDF
+										{#if post.pinned}
+											<span class="px-2 py-0.5 font-semibold bg-[var(--color-warning-bg)] text-[var(--color-warning)]">
+												Angepinnt
+											</span>
+										{/if}
+										<span class="text-[var(--color-ink-muted)]">
+											{formatNewsDate(post.publishedAt)} · {post.authorName}
 										</span>
-									{/if}
-									<span class="px-2 py-0.5 bg-[var(--color-surface)] border border-[var(--color-border)] font-medium text-[var(--color-ink)]">
-										{post.commentCount} {post.commentCount === 1 ? 'Kommentar' : 'Kommentare'}
-									</span>
+									</div>
+									<div class="flex items-center gap-2 text-xs text-[var(--color-ink-muted)]">
+										{#if post.attachments.length > 0}
+											<span class="px-1.5 py-0.5 bg-[var(--color-danger-bg)] text-[var(--color-danger)] font-semibold text-[11px]">
+												{post.attachments.length} PDF
+											</span>
+										{/if}
+										<span class="px-2 py-0.5 bg-[var(--color-surface)] border border-[var(--color-border)] font-medium text-[var(--color-ink)]">
+											{post.commentCount} {post.commentCount === 1 ? 'Kommentar' : 'Kommentare'}
+										</span>
+									</div>
 								</div>
-							</div>
-							<h3 class="text-base font-bold text-[var(--color-ink)] mt-1.5">
-								{post.title}
-							</h3>
-						</a>
+								<h3 class="text-base font-bold text-[var(--color-ink)] mt-1.5">
+									{post.title}
+								</h3>
+							</a>
+						</li>
 					{/each}
-				</div>
+				</ul>
 			{/if}
 		</section>
 
@@ -507,6 +517,7 @@
 						<button
 							type="button"
 							aria-expanded={showBankDetails}
+							aria-controls="club-bank-details"
 							onclick={() => (showBankDetails = !showBankDetails)}
 							class="min-h-[40px] px-3 text-xs font-semibold border border-[var(--color-border-strong)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] text-[var(--color-ink)] cursor-pointer"
 						>
@@ -514,7 +525,10 @@
 						</button>
 
 						{#if showBankDetails}
-							<div class="mt-3 p-3.5 bg-[var(--color-surface)] border border-[var(--color-border)] text-xs space-y-1.5">
+							<div
+								id="club-bank-details"
+								class="mt-3 p-3.5 bg-[var(--color-surface)] border border-[var(--color-border)] text-xs space-y-1.5"
+							>
 								<div class="flex justify-between gap-2">
 									<span class="text-[var(--color-ink-muted)]">Konto</span>
 									<strong class="text-right">{CLUB_BANK_DETAILS.bank}</strong>
@@ -531,7 +545,10 @@
 									<span class="text-[var(--color-ink-muted)]">BIC</span>
 									<strong class="text-right font-mono">{CLUB_BANK_DETAILS.bic}</strong>
 								</div>
-								<div class="pt-2 flex justify-end">
+								<div class="pt-2 flex items-center justify-end gap-2">
+									<span class="sr-only" role="status" aria-live="polite">
+										{copiedIban ? 'IBAN wurde in die Zwischenablage kopiert.' : ''}
+									</span>
 									<button
 										type="button"
 										onclick={copyIban}

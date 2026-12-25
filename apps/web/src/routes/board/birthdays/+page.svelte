@@ -113,7 +113,7 @@
 	</div>
 
 	{#if error}
-		<div class="p-3 bg-[var(--color-danger-bg)] text-[var(--color-danger)] text-sm">
+		<div role="alert" class="p-3 bg-[var(--color-danger-bg)] text-[var(--color-danger)] text-sm">
 			{error}
 		</div>
 	{/if}
@@ -168,6 +168,7 @@
 						<label class="flex items-center gap-2 min-h-[38px] cursor-pointer">
 							<input
 								type="checkbox"
+								aria-label="Geburtstagsgeschenk für {entry.firstName} {entry.lastName} besorgt"
 								disabled={busyId === entry.memberId}
 								checked={entry.bought}
 								onchange={(e) =>
@@ -183,6 +184,7 @@
 						<label class="flex items-center gap-2 min-h-[38px] cursor-pointer">
 							<input
 								type="checkbox"
+								aria-label="Geburtstagsgeschenk für {entry.firstName} {entry.lastName} überreicht"
 								disabled={busyId === entry.memberId}
 								checked={entry.handedOver}
 								onchange={(e) => {

@@ -94,7 +94,9 @@
 	}
 
 	function categoryBadgeTextClass(cat: NewsCategory): string {
-		return cat === 'rehearsal' ? 'text-white' : 'text-[var(--color-ink)]';
+		if (cat === 'rehearsal') return 'text-white';
+		if (cat === 'concert') return 'text-black';
+		return 'text-[var(--color-ink)]';
 	}
 
 	function formatDate(ts: number): string {
@@ -122,7 +124,7 @@
 			{#if canManageNews}
 				<a
 					href="/board/news"
-					class="min-h-[40px] px-3.5 inline-flex items-center text-xs font-semibold bg-[var(--chorisma-purple)] text-[var(--color-ink)] no-underline hover:opacity-90"
+					class="min-h-[40px] px-3.5 inline-flex items-center text-xs font-semibold bg-[var(--chorisma-purple)] text-black no-underline hover:opacity-90"
 				>
 					+ Beitrag verwalten
 				</a>
@@ -205,53 +207,56 @@
 				</button>
 			</div>
 		{:else if posts.length > 0}
-			<div
+			<ul
+				role="list"
 				aria-busy={loading}
-				class="divide-y divide-[var(--color-border)] border border-[var(--color-border)] bg-[var(--color-canvas)] transition-opacity {loading ? 'opacity-60' : ''}"
+				class="divide-y divide-[var(--color-border)] border border-[var(--color-border)] bg-[var(--color-canvas)] transition-opacity list-none m-0 p-0 {loading ? 'opacity-60' : ''}"
 			>
 				{#each posts as post (post.id)}
-					<a
-						href="/news/{post.id}"
-						class="block p-4 sm:p-5 hover:bg-[var(--color-surface)] no-underline transition-colors"
-						style="border-left: 4px solid {categoryAccent(post.category)}"
-					>
-						<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-							<div class="min-w-0">
-								<div class="flex flex-wrap items-center gap-2 text-xs mb-1.5">
-									<span
-										class="px-2 py-0.5 font-semibold {categoryBadgeTextClass(post.category)}"
-										style="background: {categoryAccent(post.category)}"
-									>
-										{NEWS_CATEGORY_LABELS[post.category]}
-									</span>
-									{#if post.pinned}
-										<span class="px-2 py-0.5 font-semibold bg-[var(--color-warning-bg)] text-[var(--color-warning)]">
-											Angepinnt
+					<li>
+						<a
+							href="/news/{post.id}"
+							class="block p-4 sm:p-5 hover:bg-[var(--color-surface)] no-underline transition-colors"
+							style="border-left: 4px solid {categoryAccent(post.category)}"
+						>
+							<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+								<div class="min-w-0">
+									<div class="flex flex-wrap items-center gap-2 text-xs mb-1.5">
+										<span
+											class="px-2 py-0.5 font-semibold {categoryBadgeTextClass(post.category)}"
+											style="background: {categoryAccent(post.category)}"
+										>
+											{NEWS_CATEGORY_LABELS[post.category]}
+										</span>
+										{#if post.pinned}
+											<span class="px-2 py-0.5 font-semibold bg-[var(--color-warning-bg)] text-[var(--color-warning)]">
+												Angepinnt
+											</span>
+										{/if}
+										<span class="text-[var(--color-ink-muted)]">
+											{formatDate(post.publishedAt)} · {post.authorName}
+										</span>
+									</div>
+									<h2 class="text-base sm:text-lg font-bold text-[var(--color-ink)]">
+										{post.title}
+									</h2>
+								</div>
+
+								<div class="flex items-center gap-2 shrink-0 text-xs">
+									{#if post.attachments.length > 0}
+										<span class="px-2 py-1 bg-[var(--color-danger-bg)] text-[var(--color-danger)] font-semibold">
+											{post.attachments.length} PDF
 										</span>
 									{/if}
-									<span class="text-[var(--color-ink-muted)]">
-										{formatDate(post.publishedAt)} · {post.authorName}
+									<span class="px-2.5 py-1 bg-[var(--color-surface)] border border-[var(--color-border)] font-semibold text-[var(--color-ink)]">
+										{post.commentCount} {post.commentCount === 1 ? 'Kommentar' : 'Kommentare'}
 									</span>
 								</div>
-								<h2 class="text-base sm:text-lg font-bold text-[var(--color-ink)]">
-									{post.title}
-								</h2>
 							</div>
-
-							<div class="flex items-center gap-2 shrink-0 text-xs">
-								{#if post.attachments.length > 0}
-									<span class="px-2 py-1 bg-[var(--color-danger-bg)] text-[var(--color-danger)] font-semibold">
-										{post.attachments.length} PDF
-									</span>
-								{/if}
-								<span class="px-2.5 py-1 bg-[var(--color-surface)] border border-[var(--color-border)] font-semibold text-[var(--color-ink)]">
-									{post.commentCount} {post.commentCount === 1 ? 'Kommentar' : 'Kommentare'}
-								</span>
-							</div>
-						</div>
-					</a>
+						</a>
+					</li>
 				{/each}
-			</div>
+			</ul>
 		{/if}
 
 		<!-- Pagination bleibt während Seitenwechseln gemountet (erhält Tastatur-/Screenreader-Fokus) -->
@@ -274,7 +279,7 @@
 						onclick={() => (currentPage = Math.max(1, currentPage - 1))}
 						class="min-h-[40px] px-3.5 text-xs font-semibold border border-[var(--color-border-strong)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
 					>
-						← Zurück
+						<span aria-hidden="true">←</span> Vorherige Seite
 					</button>
 					<button
 						type="button"
@@ -282,7 +287,7 @@
 						onclick={() => (currentPage = Math.min(totalPages, currentPage + 1))}
 						class="min-h-[40px] px-3.5 text-xs font-semibold border border-[var(--color-border-strong)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
 					>
-						Weiter →
+						Nächste Seite <span aria-hidden="true">→</span>
 					</button>
 				</div>
 			</nav>
