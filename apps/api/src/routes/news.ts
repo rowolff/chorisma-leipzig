@@ -55,12 +55,15 @@ export function createMemberNewsRoutes(
         const page = Number.isNaN(pageRaw) ? 1 : pageRaw;
         const limit = Number.isNaN(limitRaw) ? 10 : Math.min(Math.max(limitRaw, 1), 50);
         const q = c.req.query('q');
+        const sortRaw = c.req.query('sort');
+        const sort = sortRaw === 'latest' ? 'latest' : 'pinned';
 
         const result = await listNewsPostsPage(db, {
             category,
             q,
             page,
             limit,
+            sort,
         });
         return c.json(result);
     });

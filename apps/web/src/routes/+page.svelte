@@ -79,6 +79,10 @@
 		}
 	}
 
+	function categoryBadgeTextClass(cat: NewsCategory): string {
+		return cat === 'rehearsal' ? 'text-white' : 'text-[var(--color-ink)]';
+	}
+
 	$effect(() => {
 		if (!sessionStore.isAuthenticated) return;
 		loadingRehearsals = true;
@@ -95,7 +99,7 @@
 				loadingRehearsals = false;
 			});
 
-		fetchNewsFeed(undefined, 5)
+		fetchNewsFeed(undefined, 5, 'latest')
 			.then((posts) => {
 				newsPosts = posts;
 			})
@@ -399,7 +403,7 @@
 					{#if canManageNews}
 						<a
 							href="/board/news"
-							class="min-h-[38px] px-3.5 inline-flex items-center text-xs font-semibold bg-[var(--chorisma-purple)] text-white no-underline hover:opacity-90"
+							class="min-h-[38px] px-3.5 inline-flex items-center text-xs font-semibold bg-[var(--chorisma-purple)] text-[var(--color-ink)] no-underline hover:opacity-90"
 						>
 							+ Beitrag verwalten
 						</a>
@@ -432,7 +436,7 @@
 							<div class="flex flex-wrap items-center justify-between gap-2">
 								<div class="flex flex-wrap items-center gap-2 text-xs">
 									<span
-										class="px-2 py-0.5 font-semibold text-white"
+										class="px-2 py-0.5 font-semibold {categoryBadgeTextClass(post.category)}"
 										style="background: {categoryAccent(post.category)}"
 									>
 										{NEWS_CATEGORY_LABELS[post.category]}

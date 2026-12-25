@@ -178,7 +178,7 @@
 					<a
 						href="/news"
 						class="px-3 py-2 text-sm font-medium no-underline transition-colors {currentPath.startsWith('/news')
-							? 'bg-[var(--chorisma-orange)] text-white'
+							? 'bg-[var(--chorisma-orange)] text-[var(--color-ink)] font-semibold'
 							: 'text-[var(--color-ink)] hover:bg-[var(--color-surface)]'}"
 					>
 						News
@@ -186,7 +186,7 @@
 					<a
 						href="/directory"
 						class="px-3 py-2 text-sm font-medium no-underline transition-colors {currentPath.startsWith('/directory')
-							? 'bg-[var(--chorisma-amber)] text-[var(--color-ink)]'
+							? 'bg-[var(--chorisma-amber)] text-[var(--color-ink)] font-semibold'
 							: 'text-[var(--color-ink)] hover:bg-[var(--color-surface)]'}"
 					>
 						Mitglieder
@@ -194,7 +194,7 @@
 					<a
 						href="/me"
 						class="px-3 py-2 text-sm font-medium no-underline transition-colors {currentPath.startsWith('/me')
-							? 'bg-[var(--chorisma-sky)] text-white'
+							? 'bg-[var(--chorisma-sky)] text-[var(--color-ink)] font-semibold'
 							: 'text-[var(--color-ink)] hover:bg-[var(--color-surface)]'}"
 					>
 						Mein Profil
@@ -203,7 +203,7 @@
 						<a
 							href="/board"
 							class="px-3 py-2 text-sm font-medium no-underline transition-colors {currentPath.startsWith('/board')
-								? 'bg-[var(--chorisma-purple)] text-white'
+								? 'bg-[var(--chorisma-purple)] text-[var(--color-ink)] font-semibold'
 								: 'text-[var(--color-ink)] hover:bg-[var(--color-surface)]'}"
 						>
 							Vereinsleitung

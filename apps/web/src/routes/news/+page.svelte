@@ -16,7 +16,9 @@
 	let searchInput = $state('');
 	let activeQuery = $state('');
 	let loading = $state(true);
+	let hasLoadedOnce = $state(false);
 	let error = $state<string | null>(null);
+	let latestRequestSeq = 0;
 
 	const canManageNews = $derived(
 		sessionStore.user
@@ -25,6 +27,7 @@
 	);
 
 	async function loadPage(pageNum: number, query: string) {
+		const seq = ++latestRequestSeq;
 		loading = true;
 		error = null;
 		try {
@@ -33,17 +36,21 @@
 				limit: PAGE_SIZE,
 				q: query || undefined,
 			});
+			if (seq !== latestRequestSeq) return;
 			posts = res.posts;
 			total = res.total;
-			currentPage = res.page;
 			totalPages = res.totalPages;
+			hasLoadedOnce = true;
 		} catch (err) {
+			if (seq !== latestRequestSeq) return;
 			error =
 				err instanceof Error
 					? err.message
 					: 'News konnten nicht geladen werden.';
 		} finally {
-			loading = false;
+			if (seq === latestRequestSeq) {
+				loading = false;
+			}
 		}
 	}
 
@@ -77,6 +84,10 @@
 		}
 	}
 
+	function categoryBadgeTextClass(cat: NewsCategory): string {
+		return cat === 'rehearsal' ? 'text-white' : 'text-[var(--color-ink)]';
+	}
+
 	function formatDate(ts: number): string {
 		return new Date(ts).toLocaleDateString('de-DE', {
 			day: '2-digit',
@@ -102,7 +113,7 @@
 			{#if canManageNews}
 				<a
 					href="/board/news"
-					class="min-h-[40px] px-3.5 inline-flex items-center text-xs font-semibold bg-[var(--chorisma-purple)] text-white no-underline hover:opacity-90"
+					class="min-h-[40px] px-3.5 inline-flex items-center text-xs font-semibold bg-[var(--chorisma-purple)] text-[var(--color-ink)] no-underline hover:opacity-90"
 				>
 					+ Beitrag verwalten
 				</a>
@@ -157,87 +168,110 @@
 		>
 			{error}
 		</div>
-	{:else if loading}
-		<p class="text-sm text-[var(--color-ink-muted)] py-6">Lade Beiträge …</p>
-	{:else if posts.length === 0}
+	{/if}
+
+	{#if !hasLoadedOnce && loading}
+		<p class="text-sm text-[var(--color-ink-muted)] py-6" role="status">Lade Beiträge …</p>
+	{:else if total === 0 && !loading}
 		<div class="border border-[var(--color-border)] bg-[var(--color-surface)] p-6 text-sm text-[var(--color-ink-muted)]">
 			{activeQuery
 				? 'Keine Beiträge für diesen Suchbegriff gefunden.'
 				: 'Es wurden noch keine News-Beiträge veröffentlicht.'}
 		</div>
 	{:else}
-		<div class="divide-y divide-[var(--color-border)] border border-[var(--color-border)] bg-[var(--color-canvas)]">
-			{#each posts as post (post.id)}
-				<a
-					href="/news/{post.id}"
-					class="block p-4 sm:p-5 hover:bg-[var(--color-surface)] no-underline transition-colors"
-					style="border-left: 4px solid {categoryAccent(post.category)}"
-				>
-					<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-						<div class="min-w-0">
-							<div class="flex flex-wrap items-center gap-2 text-xs mb-1.5">
-								<span
-									class="px-2 py-0.5 font-semibold text-white"
-									style="background: {categoryAccent(post.category)}"
-								>
-									{NEWS_CATEGORY_LABELS[post.category]}
-								</span>
-								{#if post.pinned}
-									<span class="px-2 py-0.5 font-semibold bg-[var(--color-warning-bg)] text-[var(--color-warning)]">
-										Angepinnt
-									</span>
-								{/if}
-								<span class="text-[var(--color-ink-muted)]">
-									{formatDate(post.publishedAt)} · {post.authorName}
-								</span>
-							</div>
-							<h2 class="text-base sm:text-lg font-bold text-[var(--color-ink)]">
-								{post.title}
-							</h2>
-						</div>
-
-						<div class="flex items-center gap-2 shrink-0 text-xs">
-							{#if post.attachments.length > 0}
-								<span class="px-2 py-1 bg-[var(--color-danger-bg)] text-[var(--color-danger)] font-semibold">
-									{post.attachments.length} PDF
-								</span>
-							{/if}
-							<span class="px-2.5 py-1 bg-[var(--color-surface)] border border-[var(--color-border)] font-semibold text-[var(--color-ink)]">
-								{post.commentCount} {post.commentCount === 1 ? 'Kommentar' : 'Kommentare'}
-							</span>
-						</div>
-					</div>
-				</a>
-			{/each}
-		</div>
-
-		<!-- Pagination -->
-		<nav
-			aria-label="Seitennavigation"
-			class="flex flex-wrap items-center justify-between gap-3 pt-2 text-sm"
-		>
-			<p class="text-xs text-[var(--color-ink-muted)]">
-				Seite <strong>{currentPage}</strong> von <strong>{totalPages}</strong> · {total}
-				{total === 1 ? 'Beitrag' : 'Beiträge'}
-			</p>
-			<div class="flex items-center gap-2">
+		{#if posts.length === 0 && total > 0 && !loading}
+			<div class="border border-[var(--color-border)] bg-[var(--color-surface)] p-5 text-sm text-[var(--color-ink-muted)] flex flex-wrap items-center justify-between gap-3">
+				<span>Auf Seite {currentPage} gibt es keine Beiträge mehr.</span>
 				<button
 					type="button"
-					disabled={currentPage <= 1}
-					onclick={() => (currentPage = Math.max(1, currentPage - 1))}
-					class="min-h-[40px] px-3.5 text-xs font-semibold border border-[var(--color-border-strong)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+					onclick={() => (currentPage = 1)}
+					class="min-h-[38px] px-3.5 bg-[var(--color-primary)] text-white text-xs font-semibold cursor-pointer"
 				>
-					← Zurück
-				</button>
-				<button
-					type="button"
-					disabled={currentPage >= totalPages}
-					onclick={() => (currentPage = Math.min(totalPages, currentPage + 1))}
-					class="min-h-[40px] px-3.5 text-xs font-semibold border border-[var(--color-border-strong)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-				>
-					Weiter →
+					Zur ersten Seite
 				</button>
 			</div>
-		</nav>
+		{:else if posts.length > 0}
+			<div
+				aria-busy={loading}
+				class="divide-y divide-[var(--color-border)] border border-[var(--color-border)] bg-[var(--color-canvas)] transition-opacity {loading ? 'opacity-60' : ''}"
+			>
+				{#each posts as post (post.id)}
+					<a
+						href="/news/{post.id}"
+						class="block p-4 sm:p-5 hover:bg-[var(--color-surface)] no-underline transition-colors"
+						style="border-left: 4px solid {categoryAccent(post.category)}"
+					>
+						<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+							<div class="min-w-0">
+								<div class="flex flex-wrap items-center gap-2 text-xs mb-1.5">
+									<span
+										class="px-2 py-0.5 font-semibold {categoryBadgeTextClass(post.category)}"
+										style="background: {categoryAccent(post.category)}"
+									>
+										{NEWS_CATEGORY_LABELS[post.category]}
+									</span>
+									{#if post.pinned}
+										<span class="px-2 py-0.5 font-semibold bg-[var(--color-warning-bg)] text-[var(--color-warning)]">
+											Angepinnt
+										</span>
+									{/if}
+									<span class="text-[var(--color-ink-muted)]">
+										{formatDate(post.publishedAt)} · {post.authorName}
+									</span>
+								</div>
+								<h2 class="text-base sm:text-lg font-bold text-[var(--color-ink)]">
+									{post.title}
+								</h2>
+							</div>
+
+							<div class="flex items-center gap-2 shrink-0 text-xs">
+								{#if post.attachments.length > 0}
+									<span class="px-2 py-1 bg-[var(--color-danger-bg)] text-[var(--color-danger)] font-semibold">
+										{post.attachments.length} PDF
+									</span>
+								{/if}
+								<span class="px-2.5 py-1 bg-[var(--color-surface)] border border-[var(--color-border)] font-semibold text-[var(--color-ink)]">
+									{post.commentCount} {post.commentCount === 1 ? 'Kommentar' : 'Kommentare'}
+								</span>
+							</div>
+						</div>
+					</a>
+				{/each}
+			</div>
+		{/if}
+
+		<!-- Pagination bleibt während Seitenwechseln gemountet (erhält Tastatur-/Screenreader-Fokus) -->
+		{#if total > 0}
+			<nav
+				aria-label="Seitennavigation"
+				class="flex flex-wrap items-center justify-between gap-3 pt-2 text-sm"
+			>
+				<p class="text-xs text-[var(--color-ink-muted)]" role="status">
+					Seite <strong>{currentPage}</strong> von <strong>{totalPages}</strong> · {total}
+					{total === 1 ? 'Beitrag' : 'Beiträge'}
+					{#if loading}
+						<span class="ml-1">(lade …)</span>
+					{/if}
+				</p>
+				<div class="flex items-center gap-2">
+					<button
+						type="button"
+						disabled={loading || currentPage <= 1}
+						onclick={() => (currentPage = Math.max(1, currentPage - 1))}
+						class="min-h-[40px] px-3.5 text-xs font-semibold border border-[var(--color-border-strong)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+					>
+						← Zurück
+					</button>
+					<button
+						type="button"
+						disabled={loading || currentPage >= totalPages}
+						onclick={() => (currentPage = Math.min(totalPages, currentPage + 1))}
+						class="min-h-[40px] px-3.5 text-xs font-semibold border border-[var(--color-border-strong)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+					>
+						Weiter →
+					</button>
+				</div>
+			</nav>
+		{/if}
 	{/if}
 </div>

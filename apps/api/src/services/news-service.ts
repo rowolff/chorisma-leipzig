@@ -201,6 +201,40 @@ function escapeLikePattern(raw: string): string {
     return raw.replace(/[\\%_]/g, (ch) => `\\${ch}`);
 }
 
+/**
+ * SQLites eingebautes `lower()` wandelt nur ASCII um; deutsche Umlaute (Ä/Ö/Ü)
+ * werden daher explizit zusätzlich normalisiert.
+ */
+function sqlLowerGerman(column: typeof newsPosts.title | typeof newsPosts.contentMarkdown) {
+    return sql`replace(replace(replace(lower(${column}), 'Ä', 'ä'), 'Ö', 'ö'), 'Ü', 'ü')`;
+}
+
+/**
+ * Ermittelt den Anzeigenamen serverseitig aus der verknüpften `members`-Tabelle,
+ * damit Änderungen am veränderlichen Better-Auth-Feld `user.name` keinen
+ * fremden Autorennamen vortäuschen können.
+ */
+async function resolveAuthorDisplayName(
+    db: AppDb,
+    actor: AuthContextUser,
+): Promise<string> {
+    if (actor.memberId) {
+        const [member] = await db
+            .select({
+                firstName: members.firstName,
+                lastName: members.lastName,
+            })
+            .from(members)
+            .where(eq(members.id, actor.memberId))
+            .limit(1);
+
+        if (member) {
+            return `${member.firstName} ${member.lastName}`.trim();
+        }
+    }
+    return actor.name;
+}
+
 export async function listNewsPostsPage(
     db: AppDb,
     options?: {
@@ -208,11 +242,13 @@ export async function listNewsPostsPage(
         q?: string;
         page?: number;
         limit?: number;
+        sort?: 'pinned' | 'latest';
     },
 ) {
     const safeLimit = Math.min(Math.max(options?.limit ?? 10, 1), 100);
     const safePage = Math.max(options?.page ?? 1, 1);
     const offset = (safePage - 1) * safeLimit;
+    const sortMode = options?.sort ?? 'pinned';
 
     const conditions = [];
     if (options?.category) {
@@ -220,11 +256,11 @@ export async function listNewsPostsPage(
     }
     const queryTrimmed = options?.q?.trim();
     if (queryTrimmed) {
-        const pattern = `%${escapeLikePattern(queryTrimmed.toLowerCase())}%`;
+        const pattern = `%${escapeLikePattern(queryTrimmed.toLocaleLowerCase('de-DE'))}%`;
         conditions.push(
             or(
-                sql`lower(${newsPosts.title}) LIKE ${pattern} ESCAPE '\\'`,
-                sql`lower(${newsPosts.contentMarkdown}) LIKE ${pattern} ESCAPE '\\'`,
+                sql`${sqlLowerGerman(newsPosts.title)} LIKE ${pattern} ESCAPE '\\'`,
+                sql`${sqlLowerGerman(newsPosts.contentMarkdown)} LIKE ${pattern} ESCAPE '\\'`,
             ),
         );
     }
@@ -246,18 +282,23 @@ export async function listNewsPostsPage(
     const total = Number(countRow?.total ?? 0);
     const totalPages = Math.max(1, Math.ceil(total / safeLimit));
 
+    const orderByClauses =
+        sortMode === 'latest'
+            ? [desc(newsPosts.publishedAt)]
+            : [desc(newsPosts.pinned), desc(newsPosts.publishedAt)];
+
     const posts = whereClause
         ? await db
               .select()
               .from(newsPosts)
               .where(whereClause)
-              .orderBy(desc(newsPosts.pinned), desc(newsPosts.publishedAt))
+              .orderBy(...orderByClauses)
               .limit(safeLimit)
               .offset(offset)
         : await db
               .select()
               .from(newsPosts)
-              .orderBy(desc(newsPosts.pinned), desc(newsPosts.publishedAt))
+              .orderBy(...orderByClauses)
               .limit(safeLimit)
               .offset(offset);
 
@@ -438,12 +479,13 @@ export async function createNewsComment(
     const now = new Date();
     const id = crypto.randomUUID();
     const trimmed = input.body.trim();
+    const authorName = await resolveAuthorDisplayName(db, actor);
 
     await db.insert(newsComments).values({
         id,
         postId,
         authorUserId: actor.id,
-        authorName: actor.name,
+        authorName,
         body: trimmed,
         editedAt: null,
         hiddenAt: null,
@@ -456,7 +498,7 @@ export async function createNewsComment(
     return {
         id,
         postId,
-        authorName: actor.name,
+        authorName,
         body: trimmed,
         isOwn: true,
         isHidden: false,
@@ -497,14 +539,28 @@ export async function updateOwnNewsComment(
     }
 
     const now = new Date();
-    await db
+    const updatedRows = await db
         .update(newsComments)
         .set({
             body: input.body.trim(),
             editedAt: now,
             updatedAt: now,
         })
-        .where(eq(newsComments.id, commentId));
+        .where(
+            and(
+                eq(newsComments.id, commentId),
+                eq(newsComments.authorUserId, actor.id),
+                isNull(newsComments.hiddenAt),
+            ),
+        )
+        .returning({ id: newsComments.id });
+
+    if (updatedRows.length === 0) {
+        throw new DomainError(
+            'Der Kommentar wurde zwischenzeitlich ausgeblendet oder entfernt und kann nicht mehr bearbeitet werden.',
+            409,
+        );
+    }
 
     return { id: commentId, editedAt: now.getTime() };
 }
@@ -534,17 +590,21 @@ export async function deleteNewsComment(
         );
     }
 
-    await db.delete(newsComments).where(eq(newsComments.id, commentId));
-
     if (!isOwn && isModerator) {
-        await recordAuditEvent(db, {
-            actor,
-            action: 'news.comment_deleted',
-            targetType: 'news_comment',
-            targetId: commentId,
-            summary: `Kommentar von "${existing.authorName}" unter Beitrag ${existing.postId.slice(0, 8)} endgültig gelöscht`,
-        });
+        await runAtomicBatch(db, [
+            db.delete(newsComments).where(eq(newsComments.id, commentId)),
+            buildAuditLogInsert(db, {
+                actor,
+                action: 'news.comment_deleted',
+                targetType: 'news_comment',
+                targetId: commentId,
+                summary: `Kommentar von "${existing.authorName}" unter Beitrag ${existing.postId.slice(0, 8)} endgültig gelöscht`,
+            }),
+        ]);
+        return;
     }
+
+    await db.delete(newsComments).where(eq(newsComments.id, commentId));
 }
 
 export async function setNewsCommentVisibility(
@@ -647,6 +707,7 @@ export async function publishNewsPost(
         }));
     }
 
+    const authorName = await resolveAuthorDisplayName(db, actor);
     const statements: [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]] = [
         db.insert(newsPosts).values({
             id: postId,
@@ -655,7 +716,7 @@ export async function publishNewsPost(
             category: input.category,
             pinned: input.pinned,
             authorUserId: actor.id,
-            authorName: actor.name,
+            authorName,
             emailTargetAudience: input.sendEmail ? input.targetAudience : null,
             emailSentAt: null,
             emailRecipientCount: null,

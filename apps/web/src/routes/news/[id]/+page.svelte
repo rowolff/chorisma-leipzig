@@ -39,6 +39,7 @@
 	let hidingCommentId = $state<string | null>(null);
 	let hideReason = $state('');
 	let moderating = $state(false);
+	let latestRequestSeq = 0;
 
 	const canModerate = $derived(
 		sessionStore.user
@@ -46,28 +47,48 @@
 			: false,
 	);
 
-	async function loadDetail(preserveFeedback = false) {
-		if (!postId) return;
+	async function loadDetail(
+		targetPostId: string,
+		preserveFeedback = false,
+		resetBeforeFetch = false,
+	) {
+		if (!targetPostId) return;
+		const seq = ++latestRequestSeq;
 		loading = true;
 		error = null;
 		if (!preserveFeedback) feedback = null;
+		if (resetBeforeFetch) {
+			post = null;
+			comments = [];
+			editingCommentId = null;
+			editBody = '';
+			hidingCommentId = null;
+			hideReason = '';
+			newCommentBody = '';
+		}
 		try {
-			const res = await fetchNewsPostDetail(postId);
+			const res = await fetchNewsPostDetail(targetPostId);
+			if (seq !== latestRequestSeq || postId !== targetPostId) return;
 			post = res.post;
 			comments = res.comments;
 		} catch (err) {
+			if (seq !== latestRequestSeq || postId !== targetPostId) return;
+			post = null;
+			comments = [];
 			error =
 				err instanceof Error
 					? err.message
 					: 'Beitrag konnte nicht geladen werden.';
 		} finally {
-			loading = false;
+			if (seq === latestRequestSeq && postId === targetPostId) {
+				loading = false;
+			}
 		}
 	}
 
 	$effect(() => {
 		if (!sessionStore.isAuthenticated || !postId) return;
-		void loadDetail();
+		void loadDetail(postId, false, true);
 	});
 
 	function categoryAccent(cat: NewsCategory): string {
@@ -81,6 +102,10 @@
 			default:
 				return 'var(--chorisma-sky)';
 		}
+	}
+
+	function categoryBadgeTextClass(cat: NewsCategory): string {
+		return cat === 'rehearsal' ? 'text-white' : 'text-[var(--color-ink)]';
 	}
 
 	function formatDateTime(ts: number): string {
@@ -104,7 +129,7 @@
 			await createNewsComment(post.id, text);
 			newCommentBody = '';
 			feedback = 'Dein Kommentar wurde veröffentlicht.';
-			await loadDetail(true);
+			await loadDetail(post.id, true);
 		} catch (err) {
 			error =
 				err instanceof Error
@@ -133,7 +158,7 @@
 			editingCommentId = null;
 			editBody = '';
 			feedback = 'Kommentar wurde aktualisiert.';
-			await loadDetail(true);
+			await loadDetail(postId, true);
 		} catch (err) {
 			error =
 				err instanceof Error
@@ -156,7 +181,7 @@
 			if (editingCommentId === comment.id) editingCommentId = null;
 			if (hidingCommentId === comment.id) hidingCommentId = null;
 			feedback = 'Kommentar wurde gelöscht.';
-			await loadDetail(true);
+			await loadDetail(postId, true);
 		} catch (err) {
 			error =
 				err instanceof Error ? err.message : 'Löschen fehlgeschlagen.';
@@ -185,7 +210,7 @@
 			feedback = hidden
 				? 'Kommentar wurde ausgeblendet.'
 				: 'Kommentar ist wieder sichtbar.';
-			await loadDetail(true);
+			await loadDetail(postId, true);
 		} catch (err) {
 			error =
 				err instanceof Error
@@ -238,7 +263,7 @@
 		>
 			<div class="flex flex-wrap items-center gap-2 text-xs mb-2">
 				<span
-					class="px-2 py-0.5 font-semibold text-white"
+					class="px-2 py-0.5 font-semibold {categoryBadgeTextClass(post.category)}"
 					style="background: {categoryAccent(post.category)}"
 				>
 					{NEWS_CATEGORY_LABELS[post.category]}

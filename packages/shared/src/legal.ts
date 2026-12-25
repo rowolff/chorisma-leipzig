@@ -5,7 +5,7 @@ import { z } from 'zod';
  * Bei wesentlichen Änderungen (z. B. Start Phase 2 / E-Mail-Versand) hochzählen,
  * damit Geräte-Hinweis & serverseitige Bestätigung erneut ausgelöst werden.
  */
-export const CURRENT_PRIVACY_POLICY_VERSION = '2026-12-v2';
+export const CURRENT_PRIVACY_POLICY_VERSION = '2026-12-v3';
 
 export const IMPRINT_INFO = {
     organizationName: 'Chorisma e. V.',

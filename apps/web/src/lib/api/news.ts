@@ -63,12 +63,14 @@ export async function fetchNewsPage(options?: {
 	limit?: number;
 	q?: string;
 	category?: NewsCategory;
+	sort?: 'pinned' | 'latest';
 }): Promise<NewsListResponse> {
 	const params = new URLSearchParams();
 	if (options?.page) params.set('page', String(options.page));
 	if (options?.limit) params.set('limit', String(options.limit));
 	if (options?.q?.trim()) params.set('q', options.q.trim());
 	if (options?.category) params.set('category', options.category);
+	if (options?.sort) params.set('sort', options.sort);
 	const qs = params.toString();
 	return apiFetch<NewsListResponse>(`/api/news${qs ? `?${qs}` : ''}`);
 }
@@ -76,8 +78,9 @@ export async function fetchNewsPage(options?: {
 export async function fetchNewsFeed(
 	category?: NewsCategory,
 	limit = 5,
+	sort: 'pinned' | 'latest' = 'latest',
 ): Promise<NewsPostItem[]> {
-	const res = await fetchNewsPage({ category, page: 1, limit });
+	const res = await fetchNewsPage({ category, page: 1, limit, sort });
 	return res.posts;
 }
 

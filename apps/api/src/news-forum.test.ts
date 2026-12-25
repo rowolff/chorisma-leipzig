@@ -3,10 +3,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Database from 'better-sqlite3';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
+import { eq } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from './app.js';
 import type { AppDb } from './db/index.js';
-import { newsPosts, schema } from './db/schema.js';
+import { newsPosts, schema, user } from './db/schema.js';
 import { DEV_SEED_PASSWORD, seedDatabase } from './db/seed.js';
 import type { Env } from './env.js';
 
@@ -68,6 +69,7 @@ async function signIn(
 
 describe('Phase 2.5 – News-Forum (Pagination, Suche, Kommentare & Moderation)', () => {
     let app: ReturnType<typeof createApp>;
+    let dbRef: ReturnType<typeof drizzle<typeof schema>>;
     let adminToken: string;
     let boardToken: string;
     let memberToken: string;
@@ -79,6 +81,7 @@ describe('Phase 2.5 – News-Forum (Pagination, Suche, Kommentare & Moderation)'
         applyDrizzleMigrations(sqlite);
 
         const db = drizzle(sqlite, { schema });
+        dbRef = db;
         await seedDatabase(db);
 
         // 12 weitere Beiträge anlegen (insgesamt 15), um Pagination (Default 10) zu prüfen
@@ -177,6 +180,73 @@ describe('Phase 2.5 – News-Forum (Pagination, Suche, Kommentare & Moderation)'
         );
         const wildBody = (await wildRes.json()) as { total: number };
         expect(wildBody.total).toBe(1);
+
+        // Deutsche Groß-Umlaute (Ü -> ü) müssen in SQLite zuverlässig matchen
+        const umlautRes = await app.request(
+            `/api/news?q=${encodeURIComponent('Übergängen')}`,
+            { headers: { Authorization: `Bearer ${memberToken}` } },
+            testEnv,
+        );
+        const umlautBody = (await umlautRes.json()) as { total: number };
+        expect(umlautBody.total).toBe(1);
+
+        // sort=latest liefert streng nach publishedAt DESC (auch wenn ältere Beiträge angepinnt sind)
+        const latestRes = await app.request(
+            '/api/news?limit=5&sort=latest',
+            { headers: { Authorization: `Bearer ${memberToken}` } },
+            testEnv,
+        );
+        const latestBody = (await latestRes.json()) as {
+            posts: Array<{ publishedAt: number }>;
+        };
+        expect(latestBody.posts).toHaveLength(5);
+        for (let i = 1; i < latestBody.posts.length; i++) {
+            expect(latestBody.posts[i - 1]!.publishedAt).toBeGreaterThanOrEqual(
+                latestBody.posts[i]!.publishedAt,
+            );
+        }
+    });
+
+    it('verwendet den serverseitigen Mitgliedsnamen statt des veränderlichen user.name', async () => {
+        // Simuliert Änderung von user.name via Better Auth update-user
+        dbRef
+            .update(user)
+            .set({ name: 'Gefälschter Vorstand' })
+            .where(eq(user.email, 'mitglied@example.test'))
+            .run();
+
+        const createRes = await app.request(
+            `/api/news/${seededPostId}/comments`,
+            {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${memberToken}`,
+                },
+                body: JSON.stringify({ body: 'Prüfung Autorenname' }),
+            },
+            testEnv,
+        );
+        expect(createRes.status).toBe(201);
+        const created = (await createRes.json()) as {
+            comment: { id: string; authorName: string };
+        };
+        expect(created.comment.authorName).toBe('Mira Tonleiter');
+
+        // Aufräumen
+        await app.request(
+            `/api/news/comments/${created.comment.id}`,
+            {
+                method: 'DELETE',
+                headers: { Authorization: `Bearer ${memberToken}` },
+            },
+            testEnv,
+        );
+        dbRef
+            .update(user)
+            .set({ name: 'Mira Tonleiter' })
+            .where(eq(user.email, 'mitglied@example.test'))
+            .run();
     });
 
     it('erlaubt Mitgliedern eigene Kommentare zu schreiben, zu bearbeiten und zu löschen – blockiert fremde', async () => {
