@@ -1,0 +1,77 @@
+name: Dependabot Auto-Merge
+
+on:
+  workflow_run:
+    workflows:
+      - 'CI (Typecheck, Test & Build)'
+    types:
+      - completed
+
+permissions:
+  contents: write
+  pull-requests: write
+  checks: read
+
+jobs:
+  auto-merge:
+    if: >
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.actor.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Unproblematische Dependabot-PRs prüfen und automatisch mergen
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+
+          # Offenen PR für diesen exakten Commit-SHA finden
+          PR_JSON=$(gh api "repos/${REPO}/commits/${HEAD_SHA}/pulls" --jq '[.[] | select(.state == "open" and .base.ref == "main" and .user.login == "dependabot[bot]")] | .[0]')
+          if [ -z "$PR_JSON" ] || [ "$PR_JSON" = "null" ]; then
+            echo "Kein offener Dependabot-PR auf main für Commit ${HEAD_SHA} gefunden."
+            exit 0
+          fi
+
+          PR_NUMBER=$(echo "$PR_JSON" | jq -r '.number')
+          PR_HEAD_SHA=$(echo "$PR_JSON" | jq -r '.head.sha')
+
+          # TOCTOU-Schutz: SHA muss exakt dem getesteten CI-Commit entsprechen
+          if [ "$PR_HEAD_SHA" != "$HEAD_SHA" ]; then
+            echo "PR #${PR_NUMBER} hat inzwischen einen neueren Commit (${PR_HEAD_SHA} != ${HEAD_SHA}) – breche ab."
+            exit 0
+          fi
+
+          # Keine Auto-Merges bei Workflow-Änderungen (Sicherheitsgrenze + GITHUB_TOKEN-Limit)
+          TOUCHES_WORKFLOWS=$(gh api "repos/${REPO}/pulls/${PR_NUMBER}/files" --paginate --jq '[.[].filename | select(startswith(".github/workflows/"))] | length')
+          if [ "$TOUCHES_WORKFLOWS" != "0" ]; then
+            echo "PR #${PR_NUMBER} ändert GitHub Workflows – manuelles Review erforderlich."
+            exit 0
+          fi
+
+          # Nur Minor- und Patch-Updates automatisch mergen (niemals Major-Updates)
+          COMMIT_MSGS=$(gh api "repos/${REPO}/pulls/${PR_NUMBER}/commits" --paginate --jq '.[].commit.message')
+          if echo "$COMMIT_MSGS" | grep -q 'update-type: version-update:semver-major'; then
+            echo "PR #${PR_NUMBER} enthält ein Major-Update – manuelles Review erforderlich."
+            exit 0
+          fi
+          if ! echo "$COMMIT_MSGS" | grep -Eq 'update-type: version-update:semver-(minor|patch)'; then
+            echo "PR #${PR_NUMBER} enthält keinen eindeutigen Minor/Patch-Update-Typ – breche aus Sicherheit ab."
+            exit 0
+          fi
+
+          # Prüfen, dass kein anderer Check-Run auf diesem Commit fehlgeschlagen ist
+          FAILED_CHECKS=$(gh api "repos/${REPO}/commits/${HEAD_SHA}/check-runs" --jq '[.check_runs[] | select(.status != "completed" or (.conclusion != "success" and .conclusion != "skipped" and .conclusion != "neutral"))] | length')
+          if [ "$FAILED_CHECKS" != "0" ]; then
+            echo "PR #${PR_NUMBER} hat noch laufende oder fehlgeschlagene Checks (${FAILED_CHECKS}) – kein Auto-Merge."
+            exit 0
+          fi
+
+          echo "Alle Sicherheits- und CI-Prüfungen bestanden – merge Dependabot PR #${PR_NUMBER} (${HEAD_SHA}) ..."
+          gh pr merge "$PR_NUMBER" \
+            --repo "$REPO" \
+            --squash \
+            --delete-branch \
+            --match-head-commit "$HEAD_SHA"

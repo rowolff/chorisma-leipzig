@@ -44,7 +44,7 @@ jobs:
       TF_VAR_enable_custom_domains: ${{ vars.ENABLE_CUSTOM_DOMAINS || 'true' }}
     steps:
       - name: Repository auschecken
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: OpenTofu einrichten
         uses: opentofu/setup-opentofu@v1
@@ -55,6 +55,7 @@ jobs:
         run: tofu fmt -check -recursive
 
       - name: OpenTofu initialisieren (R2 Remote State)
+        if: github.event_name != 'pull_request' || github.actor != 'dependabot[bot]'
         run: |
           if [ -z "$AWS_ACCESS_KEY_ID" ] || [ -z "$AWS_SECRET_ACCESS_KEY" ]; then
             echo "::error::GitHub Secrets R2_STATE_ACCESS_KEY_ID und R2_STATE_SECRET_ACCESS_KEY fehlen."
@@ -65,9 +66,11 @@ jobs:
             -backend-config="endpoints={s3=\"https://${CLOUDFLARE_ACCOUNT_ID}.eu.r2.cloudflarestorage.com\"}"
 
       - name: Konfiguration validieren (tofu validate)
+        if: github.event_name != 'pull_request' || github.actor != 'dependabot[bot]'
         run: tofu validate
 
       - name: Änderungen planen (tofu plan)
+        if: github.event_name != 'pull_request' || github.actor != 'dependabot[bot]'
         run: tofu plan -out=tfplan
 
       - name: Änderungen anwenden (tofu apply)
