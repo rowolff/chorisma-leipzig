@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import {
 		CHOIR_RESOURCES,
 		formatCentsEur,
@@ -27,6 +28,9 @@
 	let rsvpBusy = $state(false);
 	let rsvpFeedback = $state<string | null>(null);
 	let excuseNote = $state('');
+	let showNoteInput = $state(false);
+	let noteToggleBtn = $state<HTMLButtonElement | null>(null);
+	let noteEditorEl = $state<HTMLDivElement | null>(null);
 	let showBankDetails = $state(false);
 	let copiedIban = $state(false);
 
@@ -112,8 +116,8 @@
 			});
 	});
 
-	async function updateRsvp(status: 'attending' | 'excused') {
-		if (!nextRehearsal) return;
+	async function updateRsvp(status: 'attending' | 'excused'): Promise<boolean> {
+		if (!nextRehearsal) return false;
 		rsvpBusy = true;
 		rsvpFeedback = null;
 		try {
@@ -134,9 +138,11 @@
 				status === 'attending'
 					? 'Deine Zusage wurde gespeichert.'
 					: 'Deine Abmeldung wurde gespeichert.';
+			return true;
 		} catch (err) {
 			rsvpFeedback =
 				err instanceof Error ? err.message : 'Speichern fehlgeschlagen.';
+			return false;
 		} finally {
 			rsvpBusy = false;
 		}
@@ -184,50 +190,98 @@
 			</a>
 		</section>
 
-		<div class="grid gap-5 md:grid-cols-2">
-			<!-- Nächste Donnerstagsprobe -->
-			<section class="border border-[var(--color-border)] bg-[var(--color-canvas)] p-5 flex flex-col justify-between">
-				<div>
-					<div class="flex items-center justify-between gap-2 mb-3">
-						<span class="text-xs font-bold uppercase tracking-wider text-[var(--chorisma-steel)]">
-							Nächste Probe
-						</span>
-						{#if nextRehearsal}
+		<!-- Kompakte Proben-Leiste: 1-Klick-Zusage/Abmeldung direkt erreichbar -->
+		<section
+			aria-labelledby="next-rehearsal-heading"
+			class="border border-[var(--color-border)] border-l-4 border-l-[var(--chorisma-steel)] bg-[var(--color-canvas)] px-4 py-3.5"
+		>
+			{#if loadingRehearsals}
+				<p class="text-sm text-[var(--color-ink-muted)]">Lade nächste Probe …</p>
+			{:else if nextRehearsal}
+				<div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+					<div class="min-w-0 space-y-0.5">
+						<div class="flex flex-wrap items-center gap-2">
+							<h2
+								id="next-rehearsal-heading"
+								class="text-xs font-bold uppercase tracking-wider text-[var(--chorisma-steel)]"
+							>
+								Nächste Probe
+							</h2>
 							{#if nextRehearsal.checkedInAt}
-								<span class="px-2.5 py-0.5 text-xs font-semibold bg-[var(--color-success-bg)] text-[var(--color-success)]">
+								<span class="px-2 py-0.5 text-xs font-semibold bg-[var(--color-success-bg)] text-[var(--color-success)]">
 									Eingecheckt
 								</span>
 							{:else if nextRehearsal.myRsvpStatus === 'attending'}
-								<span class="px-2.5 py-0.5 text-xs font-semibold bg-[var(--color-success-bg)] text-[var(--color-success)]">
+								<span class="px-2 py-0.5 text-xs font-semibold bg-[var(--color-success-bg)] text-[var(--color-success)]">
 									Zugesagt
 								</span>
 							{:else if nextRehearsal.myRsvpStatus === 'excused'}
-								<span class="px-2.5 py-0.5 text-xs font-semibold bg-[var(--color-warning-bg)] text-[var(--color-warning)]">
+								<span class="px-2 py-0.5 text-xs font-semibold bg-[var(--color-warning-bg)] text-[var(--color-warning)]">
 									Abgemeldet
 								</span>
 							{:else}
-								<span class="px-2.5 py-0.5 text-xs font-semibold bg-[var(--color-surface)] text-[var(--color-ink-muted)]">
+								<span class="px-2 py-0.5 text-xs font-semibold bg-[var(--color-surface)] text-[var(--color-ink-muted)]">
 									Offen
 								</span>
 							{/if}
+						</div>
+						<p class="text-sm font-semibold text-[var(--color-ink)]">
+							Do, {formatIsoDateDe(nextRehearsal.rehearsalDate)} · {nextRehearsal.startTime}–{nextRehearsal.endTime} Uhr
+							<span class="font-normal text-[var(--color-ink-muted)]">
+								– {nextRehearsal.title}{#if nextRehearsal.location} ({nextRehearsal.location}){/if}
+							</span>
+						</p>
+						{#if nextRehearsal.myRsvpStatus === 'excused' && nextRehearsal.myRsvpNote && !showNoteInput}
+							<p class="text-xs text-[var(--color-ink-muted)]">
+								Notiz: {nextRehearsal.myRsvpNote}
+							</p>
 						{/if}
 					</div>
 
-					{#if loadingRehearsals}
-						<p class="text-sm text-[var(--color-ink-muted)]">Lade nächste Probe …</p>
-					{:else if nextRehearsal}
-						<h2 class="text-xl font-bold">{nextRehearsal.title}</h2>
-						<p class="text-sm text-[var(--color-ink-muted)] mt-1">
-							Donnerstag, <strong class="text-[var(--color-ink)]">{formatIsoDateDe(nextRehearsal.rehearsalDate)}</strong>
-							· {nextRehearsal.startTime}–{nextRehearsal.endTime} Uhr
-						</p>
-						{#if nextRehearsal.location}
-							<p class="text-sm text-[var(--color-ink-muted)] mt-0.5">
-								Ort: {nextRehearsal.location}
-							</p>
-						{/if}
+					<div class="flex flex-wrap items-center gap-2 shrink-0">
+						<button
+							type="button"
+							disabled={rsvpBusy}
+							onclick={async () => {
+								const ok = await updateRsvp('attending');
+								if (ok) showNoteInput = false;
+							}}
+							class="min-h-[40px] px-3.5 text-xs sm:text-sm font-semibold cursor-pointer transition-colors {nextRehearsal.myRsvpStatus === 'attending'
+								? 'bg-[var(--color-success)] text-white'
+								: 'bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-white'}"
+						>
+							Ich komme
+						</button>
+						<button
+							type="button"
+							disabled={rsvpBusy}
+							onclick={() => updateRsvp('excused')}
+							class="min-h-[40px] px-3.5 text-xs sm:text-sm font-semibold cursor-pointer border transition-colors {nextRehearsal.myRsvpStatus === 'excused'
+								? 'bg-[var(--color-warning-bg)] text-[var(--color-warning)] border-[var(--color-warning)]'
+								: 'bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] text-[var(--color-ink)] border-[var(--color-border-strong)]'}"
+						>
+							Abmelden
+						</button>
+						<button
+							type="button"
+							bind:this={noteToggleBtn}
+							aria-expanded={showNoteInput}
+							aria-controls="rsvp-note-panel"
+							onclick={() => (showNoteInput = !showNoteInput)}
+							class="min-h-[40px] px-3 text-xs font-medium border border-[var(--color-border)] bg-[var(--color-canvas)] hover:bg-[var(--color-surface)] text-[var(--color-ink-muted)] cursor-pointer"
+						>
+							{showNoteInput ? 'Notiz schließen' : excuseNote.trim() ? 'Notiz bearbeiten' : '+ Notiz'}
+						</button>
+					</div>
+				</div>
 
-						<div class="mt-4">
+				{#if showNoteInput}
+					<div
+						id="rsvp-note-panel"
+						bind:this={noteEditorEl}
+						class="mt-3 pt-3 border-t border-[var(--color-border)] flex flex-col sm:flex-row gap-2 sm:items-end"
+					>
+						<div class="flex-1">
 							<label for="rsvp-note" class="block text-xs font-medium text-[var(--color-ink-muted)] mb-1">
 								Optionale Notiz bei Abmeldung
 							</label>
@@ -236,163 +290,54 @@
 								type="text"
 								bind:value={excuseNote}
 								placeholder="z. B. Dienstreise oder erkältet"
-								class="w-full min-h-[42px] px-3 text-sm bg-[var(--color-surface)] border border-[var(--color-border-strong)]"
+								class="w-full min-h-[40px] px-3 text-sm bg-[var(--color-surface)] border border-[var(--color-border-strong)]"
 							/>
 						</div>
-					{:else}
-						<p class="text-sm text-[var(--color-ink-muted)]">
-							Aktuell ist keine kommende Probe geplant.
-						</p>
-					{/if}
-				</div>
-
-				{#if nextRehearsal}
-					<div class="mt-4 space-y-2">
-						<div class="grid grid-cols-2 gap-2.5">
-							<button
-								type="button"
-								disabled={rsvpBusy}
-								onclick={() => updateRsvp('attending')}
-								class="min-h-[44px] px-3 text-sm font-semibold cursor-pointer transition-colors {nextRehearsal.myRsvpStatus === 'attending'
-									? 'bg-[var(--color-success)] text-white'
-									: 'bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-white'}"
-							>
-								Ich komme
-							</button>
-							<button
-								type="button"
-								disabled={rsvpBusy}
-								onclick={() => updateRsvp('excused')}
-								class="min-h-[44px] px-3 text-sm font-semibold cursor-pointer border transition-colors {nextRehearsal.myRsvpStatus === 'excused'
-									? 'bg-[var(--color-warning-bg)] text-[var(--color-warning)] border-[var(--color-warning)]'
-									: 'bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] text-[var(--color-ink)] border-[var(--color-border-strong)]'}"
-							>
-								Abmelden
-							</button>
-						</div>
-						{#if rsvpFeedback}
-							<p class="text-xs text-[var(--color-info)] font-medium">{rsvpFeedback}</p>
-						{/if}
-					</div>
-				{/if}
-			</section>
-
-			<!-- Persönlicher Beitragsstatus -->
-			<section class="border border-[var(--color-border)] bg-[var(--color-canvas)] p-5 flex flex-col justify-between">
-				<div>
-					<div class="flex items-center justify-between gap-2 mb-3">
-						<span class="text-xs font-bold uppercase tracking-wider text-[var(--chorisma-amber)]">
-							Mein Beitrag
-						</span>
-						{#if dues}
-							{#if dues.balanceCents <= 0}
-								<span class="px-2.5 py-0.5 text-xs font-semibold bg-[var(--color-success-bg)] text-[var(--color-success)]">
-									Ausgeglichen
-								</span>
-							{:else}
-								<span class="px-2.5 py-0.5 text-xs font-semibold bg-[var(--color-warning-bg)] text-[var(--color-warning)]">
-									Offen: {formatCentsEur(dues.balanceCents)}
-								</span>
-							{/if}
-						{/if}
-					</div>
-
-					{#if dues}
-						<h2 class="text-xl font-bold">Beitragsjahr {dues.year}</h2>
-						<dl class="mt-4 space-y-2 text-sm">
-							<div class="flex justify-between py-1.5 border-b border-[var(--color-border)]">
-								<dt class="text-[var(--color-ink-muted)]">Jahresbeitrag (Soll)</dt>
-								<dd class="font-semibold">{formatCentsEur(dues.amountDueCents)}</dd>
-							</div>
-							<div class="flex justify-between py-1.5 border-b border-[var(--color-border)]">
-								<dt class="text-[var(--color-ink-muted)]">Bereits bezahlt</dt>
-								<dd class="font-semibold text-[var(--color-success)]">
-									{formatCentsEur(dues.amountPaidCents)}
-								</dd>
-							</div>
-							<div class="flex justify-between py-1.5">
-								<dt class="text-[var(--color-ink-muted)]">Offener Saldo</dt>
-								<dd class="font-bold">
-									{formatCentsEur(Math.max(0, dues.balanceCents))}
-								</dd>
-							</div>
-						</dl>
-					{:else}
-						<p class="text-sm text-[var(--color-ink-muted)]">
-							Für dein Profil liegt aktuell kein offenes Beitragsjahr vor.
-						</p>
-					{/if}
-
-					{#if paymentDueInfo}
-						<div class="mt-3 p-3 bg-[var(--color-info-bg)] border border-[var(--color-info)]/20 text-xs space-y-0.5">
-							<div class="flex justify-between gap-2">
-								<span class="text-[var(--color-ink-muted)]">Zahlungsweise</span>
-								<strong class="text-[var(--color-ink)]">{paymentDueInfo.intervalLabel}</strong>
-							</div>
-							{#if paymentDueInfo.nextDueDateDe}
-								<div class="flex justify-between gap-2">
-									<span class="text-[var(--color-ink-muted)]">Nächster Stichtag</span>
-									<strong class="text-[var(--color-info)]">
-										bis {paymentDueInfo.nextDueDateDe}
-									</strong>
-								</div>
-							{/if}
-							{#if paymentDueInfo.scheduleSummary}
-								<p class="text-[11px] text-[var(--color-ink-muted)] pt-0.5">
-									Fälligkeit: {paymentDueInfo.scheduleSummary}
-								</p>
-							{/if}
-						</div>
-					{/if}
-
-					<div class="mt-4">
 						<button
 							type="button"
-							aria-expanded={showBankDetails}
-							onclick={() => (showBankDetails = !showBankDetails)}
-							class="min-h-[40px] px-3 text-xs font-semibold border border-[var(--color-border-strong)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] text-[var(--color-ink)] cursor-pointer"
+							disabled={rsvpBusy}
+							onclick={async () => {
+								const startedInEditor =
+									noteEditorEl?.contains(document.activeElement) ?? false;
+								const ok = await updateRsvp('excused');
+								if (!ok) return;
+								const focusUnmoved =
+									startedInEditor &&
+									(!document.activeElement ||
+										document.activeElement === document.body ||
+										(noteEditorEl?.contains(document.activeElement) ?? false));
+								showNoteInput = false;
+								if (focusUnmoved) {
+									await tick();
+									noteToggleBtn?.focus();
+								}
+							}}
+							class="min-h-[40px] px-4 text-xs font-semibold bg-[var(--color-warning-bg)] text-[var(--color-warning)] border border-[var(--color-warning)] cursor-pointer shrink-0"
 						>
-							{showBankDetails ? 'Kontoverbindung ausblenden' : 'Kontoverbindung anzeigen'}
+							Mit Notiz abmelden
 						</button>
-
-						{#if showBankDetails}
-							<div class="mt-3 p-3.5 bg-[var(--color-surface)] border border-[var(--color-border)] text-xs space-y-1.5">
-								<div class="flex justify-between gap-2">
-									<span class="text-[var(--color-ink-muted)]">Konto</span>
-									<strong class="text-right">{CLUB_BANK_DETAILS.bank}</strong>
-								</div>
-								<div class="flex justify-between gap-2">
-									<span class="text-[var(--color-ink-muted)]">Kontoinhaber</span>
-									<strong class="text-right">{CLUB_BANK_DETAILS.holder}</strong>
-								</div>
-								<div class="flex justify-between gap-2">
-									<span class="text-[var(--color-ink-muted)]">IBAN</span>
-									<strong class="text-right font-mono">{CLUB_BANK_DETAILS.iban}</strong>
-								</div>
-								<div class="flex justify-between gap-2">
-									<span class="text-[var(--color-ink-muted)]">BIC</span>
-									<strong class="text-right font-mono">{CLUB_BANK_DETAILS.bic}</strong>
-								</div>
-								<div class="pt-2 flex justify-end">
-									<button
-										type="button"
-										onclick={copyIban}
-										class="min-h-[34px] px-3 bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-white font-semibold cursor-pointer"
-									>
-										{copiedIban ? 'IBAN kopiert!' : 'IBAN kopieren'}
-									</button>
-								</div>
-							</div>
-						{/if}
 					</div>
-				</div>
+				{/if}
 
-				<div class="mt-4 pt-3 border-t border-[var(--color-border)] flex justify-between items-center text-xs text-[var(--color-ink-muted)]">
-					<span>Fragen zum Beitrag? Vorstand kontaktieren.</span>
-					<a href="/me" class="font-semibold">Mein Profil →</a>
+				{#if rsvpFeedback}
+					<p role="status" class="mt-2 text-xs text-[var(--color-info)] font-medium">
+						{rsvpFeedback}
+					</p>
+				{/if}
+			{:else}
+				<div class="flex items-center gap-2">
+					<h2
+						id="next-rehearsal-heading"
+						class="text-xs font-bold uppercase tracking-wider text-[var(--chorisma-steel)]"
+					>
+						Nächste Probe
+					</h2>
+					<span class="text-sm text-[var(--color-ink-muted)]">
+						Aktuell ist keine kommende Probe geplant.
+					</span>
 				</div>
-			</section>
-		</div>
+			{/if}
+		</section>
 
 		<!-- Aktuelle News (kompakt: die neuesten 5 Beiträge, ohne Filter) -->
 		<section class="space-y-4" aria-labelledby="newsfeed-heading">
@@ -476,6 +421,135 @@
 					{/each}
 				</div>
 			{/if}
+		</section>
+
+		<!-- Persönlicher Beitragsstatus (ganz unten, kompakt 2-spaltig auf Desktop) -->
+		<section
+			aria-labelledby="dues-heading"
+			class="border border-[var(--color-border)] bg-[var(--color-canvas)] p-5"
+		>
+			<div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+				<div class="flex items-center gap-2">
+					<span
+						class="inline-block w-2.5 h-2.5"
+						style="background: var(--chorisma-amber)"
+						aria-hidden="true"
+					></span>
+					<h2 id="dues-heading" class="text-lg font-bold">
+						Mein Beitrag{#if dues} · {dues.year}{/if}
+					</h2>
+				</div>
+				{#if dues}
+					{#if dues.balanceCents <= 0}
+						<span class="px-2.5 py-0.5 text-xs font-semibold bg-[var(--color-success-bg)] text-[var(--color-success)]">
+							Ausgeglichen
+						</span>
+					{:else}
+						<span class="px-2.5 py-0.5 text-xs font-semibold bg-[var(--color-warning-bg)] text-[var(--color-warning)]">
+							Offen: {formatCentsEur(dues.balanceCents)}
+						</span>
+					{/if}
+				{/if}
+			</div>
+
+			<div class="grid gap-5 md:grid-cols-2">
+				<div>
+					{#if dues}
+						<dl class="space-y-2 text-sm">
+							<div class="flex justify-between py-1.5 border-b border-[var(--color-border)]">
+								<dt class="text-[var(--color-ink-muted)]">Jahresbeitrag (Soll)</dt>
+								<dd class="font-semibold">{formatCentsEur(dues.amountDueCents)}</dd>
+							</div>
+							<div class="flex justify-between py-1.5 border-b border-[var(--color-border)]">
+								<dt class="text-[var(--color-ink-muted)]">Bereits bezahlt</dt>
+								<dd class="font-semibold text-[var(--color-success)]">
+									{formatCentsEur(dues.amountPaidCents)}
+								</dd>
+							</div>
+							<div class="flex justify-between py-1.5">
+								<dt class="text-[var(--color-ink-muted)]">Offener Saldo</dt>
+								<dd class="font-bold">
+									{formatCentsEur(Math.max(0, dues.balanceCents))}
+								</dd>
+							</div>
+						</dl>
+					{:else}
+						<p class="text-sm text-[var(--color-ink-muted)]">
+							Für dein Profil liegt aktuell kein offenes Beitragsjahr vor.
+						</p>
+					{/if}
+				</div>
+
+				<div class="space-y-3">
+					{#if paymentDueInfo}
+						<div class="p-3 bg-[var(--color-info-bg)] border border-[var(--color-info)]/20 text-xs space-y-0.5">
+							<div class="flex justify-between gap-2">
+								<span class="text-[var(--color-ink-muted)]">Zahlungsweise</span>
+								<strong class="text-[var(--color-ink)]">{paymentDueInfo.intervalLabel}</strong>
+							</div>
+							{#if paymentDueInfo.nextDueDateDe}
+								<div class="flex justify-between gap-2">
+									<span class="text-[var(--color-ink-muted)]">Nächster Stichtag</span>
+									<strong class="text-[var(--color-info)]">
+										bis {paymentDueInfo.nextDueDateDe}
+									</strong>
+								</div>
+							{/if}
+							{#if paymentDueInfo.scheduleSummary}
+								<p class="text-[11px] text-[var(--color-ink-muted)] pt-0.5">
+									Fälligkeit: {paymentDueInfo.scheduleSummary}
+								</p>
+							{/if}
+						</div>
+					{/if}
+
+					<div>
+						<button
+							type="button"
+							aria-expanded={showBankDetails}
+							onclick={() => (showBankDetails = !showBankDetails)}
+							class="min-h-[40px] px-3 text-xs font-semibold border border-[var(--color-border-strong)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] text-[var(--color-ink)] cursor-pointer"
+						>
+							{showBankDetails ? 'Kontoverbindung ausblenden' : 'Kontoverbindung anzeigen'}
+						</button>
+
+						{#if showBankDetails}
+							<div class="mt-3 p-3.5 bg-[var(--color-surface)] border border-[var(--color-border)] text-xs space-y-1.5">
+								<div class="flex justify-between gap-2">
+									<span class="text-[var(--color-ink-muted)]">Konto</span>
+									<strong class="text-right">{CLUB_BANK_DETAILS.bank}</strong>
+								</div>
+								<div class="flex justify-between gap-2">
+									<span class="text-[var(--color-ink-muted)]">Kontoinhaber</span>
+									<strong class="text-right">{CLUB_BANK_DETAILS.holder}</strong>
+								</div>
+								<div class="flex justify-between gap-2">
+									<span class="text-[var(--color-ink-muted)]">IBAN</span>
+									<strong class="text-right font-mono">{CLUB_BANK_DETAILS.iban}</strong>
+								</div>
+								<div class="flex justify-between gap-2">
+									<span class="text-[var(--color-ink-muted)]">BIC</span>
+									<strong class="text-right font-mono">{CLUB_BANK_DETAILS.bic}</strong>
+								</div>
+								<div class="pt-2 flex justify-end">
+									<button
+										type="button"
+										onclick={copyIban}
+										class="min-h-[34px] px-3 bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-white font-semibold cursor-pointer"
+									>
+										{copiedIban ? 'IBAN kopiert!' : 'IBAN kopieren'}
+									</button>
+								</div>
+							</div>
+						{/if}
+					</div>
+				</div>
+			</div>
+
+			<div class="mt-4 pt-3 border-t border-[var(--color-border)] flex justify-between items-center text-xs text-[var(--color-ink-muted)]">
+				<span>Fragen zum Beitrag? Vorstand kontaktieren.</span>
+				<a href="/me" class="font-semibold">Mein Profil →</a>
+			</div>
 		</section>
 	</div>
 {/if}
