@@ -441,6 +441,199 @@ describe('Phase 1 Vorstands-Verwaltung, Proben-Tracking & Finanzen', () => {
         expect(toggleRes.status).toBe(200);
     });
 
+    it('synchronisiert Name, Eintrittsdatum & Admin-only Login-E-Mail inkl. Session-Widerruf und Passwort-Erhalt', async () => {
+        const choirToken = await signIn(app, 'chorleitung@example.test');
+        const initialChoirMe = (await (
+            await app.request(
+                '/api/me',
+                { headers: { Authorization: `Bearer ${choirToken}` } },
+                testEnv,
+            )
+        ).json()) as { member: { id: string } };
+        const targetMemberId = initialChoirMe.member.id;
+
+        // 1. Vereinsleitung darf Name & Eintrittsdatum ändern (inkl. Sync auf user.name)
+        const nameRes = await app.request(
+            `/api/board/members/${targetMemberId}`,
+            {
+                method: 'PATCH',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${boardToken}`,
+                },
+                body: JSON.stringify({
+                    firstName: 'Clara',
+                    lastName: 'Schumann-Neu',
+                    joinedAt: '2024-01-22',
+                }),
+            },
+            testEnv,
+        );
+        expect(nameRes.status).toBe(200);
+
+        const meAfterName = await app.request(
+            '/api/me',
+            { headers: { Authorization: `Bearer ${choirToken}` } },
+            testEnv,
+        );
+        expect(meAfterName.status).toBe(200);
+        const meAfterNameBody = (await meAfterName.json()) as {
+            user: { name: string; email: string };
+            member: { firstName: string; lastName: string; joinedAt: string | null };
+        };
+        expect(meAfterNameBody.user.name).toBe('Clara Schumann-Neu');
+        expect(meAfterNameBody.member.lastName).toBe('Schumann-Neu');
+        expect(meAfterNameBody.member.joinedAt).toBe('2024-01-22');
+
+        // 2. Vereinsleitung darf Login-E-Mail eines aktiven Accounts NICHT ändern (403)
+        const boardEmailRes = await app.request(
+            `/api/board/members/${targetMemberId}`,
+            {
+                method: 'PATCH',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${boardToken}`,
+                },
+                body: JSON.stringify({
+                    email: 'neu.chorleitung@example.test',
+                }),
+            },
+            testEnv,
+        );
+        expect(boardEmailRes.status).toBe(403);
+
+        // 3. Admin: leere E-Mail (400) & bereits vergebene E-Mail (409) ablehnen
+        const clearEmailRes = await app.request(
+            `/api/board/members/${targetMemberId}`,
+            {
+                method: 'PATCH',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${adminToken}`,
+                },
+                body: JSON.stringify({ email: '' }),
+            },
+            testEnv,
+        );
+        expect(clearEmailRes.status).toBe(400);
+
+        const duplicateEmailRes = await app.request(
+            `/api/board/members/${targetMemberId}`,
+            {
+                method: 'PATCH',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${adminToken}`,
+                },
+                body: JSON.stringify({ email: 'vorstand@example.test' }),
+            },
+            testEnv,
+        );
+        expect(duplicateEmailRes.status).toBe(409);
+
+        // 4. Admin ändert Login-E-Mail -> alte Session wird widerrufen, Passwort bleibt gültig
+        const adminEmailRes = await app.request(
+            `/api/board/members/${targetMemberId}`,
+            {
+                method: 'PATCH',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${adminToken}`,
+                },
+                body: JSON.stringify({
+                    email: 'Hochzeit.Chorleitung@Example.Test',
+                }),
+            },
+            testEnv,
+        );
+        expect(adminEmailRes.status).toBe(200);
+        const adminEmailBody = (await adminEmailRes.json()) as {
+            ok: boolean;
+            loginEmailUpdated: boolean;
+            sessionsRevoked: boolean;
+        };
+        expect(adminEmailBody.loginEmailUpdated).toBe(true);
+        expect(adminEmailBody.sessionsRevoked).toBe(true);
+
+        // Alte Session ist sofort ungültig
+        const oldSessionRes = await app.request(
+            '/api/me',
+            { headers: { Authorization: `Bearer ${choirToken}` } },
+            testEnv,
+        );
+        expect(oldSessionRes.status).toBe(401);
+
+        // Login mit alter E-Mail scheitert
+        const oldEmailLogin = await app.request(
+            '/api/auth/sign-in/email',
+            {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Origin: 'http://localhost:5173',
+                },
+                body: JSON.stringify({
+                    email: 'chorleitung@example.test',
+                    password: DEV_SEED_PASSWORD,
+                }),
+            },
+            testEnv,
+        );
+        expect(oldEmailLogin.status).not.toBe(200);
+
+        // Login mit neuer E-Mail + bisherigem Passwort klappt sofort!
+        const newChoirToken = await signIn(app, 'hochzeit.chorleitung@example.test');
+        const meAfterEmail = await app.request(
+            '/api/me',
+            { headers: { Authorization: `Bearer ${newChoirToken}` } },
+            testEnv,
+        );
+        expect(meAfterEmail.status).toBe(200);
+        const meAfterEmailBody = (await meAfterEmail.json()) as {
+            user: { email: string; name: string };
+            member: { email: string };
+        };
+        expect(meAfterEmailBody.user.email).toBe('hochzeit.chorleitung@example.test');
+        expect(meAfterEmailBody.member.email).toBe('hochzeit.chorleitung@example.test');
+
+        // 5. Admin ändert eigene E-Mail -> aktuelle Session bleibt aktiv, andere Sitzungen werden widerrufen
+        const initialAdminMe = (await (
+            await app.request(
+                '/api/me',
+                { headers: { Authorization: `Bearer ${adminToken}` } },
+                testEnv,
+            )
+        ).json()) as { member: { id: string } };
+        const secondAdminToken = await signIn(app, 'admin@example.test');
+        const selfEmailRes = await app.request(
+            `/api/board/members/${initialAdminMe.member.id}`,
+            {
+                method: 'PATCH',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${adminToken}`,
+                },
+                body: JSON.stringify({
+                    email: 'admin.neu@example.test',
+                }),
+            },
+            testEnv,
+        );
+        expect(selfEmailRes.status).toBe(200);
+        const currentAdminMe = await app.request(
+            '/api/me',
+            { headers: { Authorization: `Bearer ${adminToken}` } },
+            testEnv,
+        );
+        expect(currentAdminMe.status).toBe(200);
+        const otherAdminMe = await app.request(
+            '/api/me',
+            { headers: { Authorization: `Bearer ${secondAdminToken}` } },
+            testEnv,
+        );
+        expect(otherAdminMe.status).toBe(401);
+    });
+
     it('sperrt Account und widerruft Sessions sofort bei Austritt (status = left)', async () => {
         // Admin-Check: Vorstand darf keine Admin-Rolle vergeben
         const forbiddenRoleRes = await app.request(

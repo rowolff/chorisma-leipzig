@@ -2,6 +2,7 @@
 	import {
 		formatIsoDateDe,
 		MEMBER_STATUS_LABELS,
+		PAYMENT_INTERVAL_LABELS,
 		ROLE_LABELS,
 		TARIFF_LABELS,
 		VOICE_GROUPS,
@@ -48,9 +49,12 @@
 	let statusReason = $state('');
 
 	// Formular: Stammdaten bearbeiten
+	let editFirstName = $state('');
+	let editLastName = $state('');
 	let editVoiceGroup = $state<VoiceGroup | ''>('');
 	let editTariff = $state<Tariff>('full');
 	let editInterval = $state<PaymentInterval>('yearly');
+	let editJoinedAt = $state('');
 	let editEmail = $state('');
 	let editPhone = $state('');
 	let editAddress = $state('');
@@ -66,6 +70,7 @@
 	let newTariff = $state<Tariff>('full');
 
 	const isAdmin = $derived(sessionStore.user?.role === 'admin');
+	const canEditEmail = $derived(!detail?.account || isAdmin);
 
 	async function loadMembers() {
 		loading = true;
@@ -102,9 +107,12 @@
 			nextStatus = data.member.status;
 			statusReason = '';
 
+			editFirstName = data.member.firstName;
+			editLastName = data.member.lastName;
 			editVoiceGroup = data.member.voiceGroup ?? '';
 			editTariff = data.member.tariff;
 			editInterval = data.member.paymentInterval;
+			editJoinedAt = data.member.joinedAt ?? '';
 			editEmail = data.member.email ?? '';
 			editPhone = data.member.phone ?? '';
 			editAddress = data.member.address ?? '';
@@ -148,18 +156,32 @@
 		error = null;
 		feedback = null;
 		try {
-			await updateBoardMember(selectedId, {
+			const res = await updateBoardMember(selectedId, {
+				firstName: editFirstName.trim(),
+				lastName: editLastName.trim(),
 				voiceGroup: editVoiceGroup || null,
 				tariff: editTariff,
 				paymentInterval: editInterval,
-				email: editEmail,
+				joinedAt: editJoinedAt,
+				...(canEditEmail ? { email: editEmail } : {}),
 				phone: editPhone,
 				address: editAddress,
 				birthday: editBirthday,
 				notes: editNotes,
 			});
-			feedback = 'Stammdaten gespeichert.';
-			await Promise.all([loadMembers(), openDetail(selectedId, true)]);
+			const editedSelf = selectedId === sessionStore.profile?.member?.id;
+			if (res.loginEmailUpdated) {
+				feedback = editedSelf
+					? 'Stammdaten & eigene Login-E-Mail gespeichert (andere Sitzungen wurden abgemeldet).'
+					: 'Stammdaten & Login-E-Mail gespeichert (bestehende Sitzungen des Mitglieds wurden abgemeldet; das bisherige Passwort bleibt gültig).';
+			} else {
+				feedback = 'Stammdaten gespeichert.';
+			}
+			await Promise.all([
+				loadMembers(),
+				openDetail(selectedId, true),
+				...(editedSelf ? [sessionStore.refresh({ silent: true })] : []),
+			]);
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'Speichern fehlgeschlagen.';
 		}
@@ -552,6 +574,30 @@
 					</h3>
 					<div class="grid grid-cols-2 gap-2">
 						<div>
+							<label for="m-fname" class="block font-semibold mb-0.5">Vorname</label>
+							<input
+								id="m-fname"
+								type="text"
+								required
+								maxlength="80"
+								bind:value={editFirstName}
+								class="w-full min-h-[38px] px-2.5 bg-[var(--color-surface)] border border-[var(--color-border-strong)]"
+							/>
+						</div>
+						<div>
+							<label for="m-lname" class="block font-semibold mb-0.5">Nachname</label>
+							<input
+								id="m-lname"
+								type="text"
+								required
+								maxlength="80"
+								bind:value={editLastName}
+								class="w-full min-h-[38px] px-2.5 bg-[var(--color-surface)] border border-[var(--color-border-strong)]"
+							/>
+						</div>
+					</div>
+					<div class="grid grid-cols-2 gap-2">
+						<div>
 							<label for="m-vg" class="block font-semibold mb-0.5">Stimmgruppe</label>
 							<select
 								id="m-vg"
@@ -577,14 +623,51 @@
 							</select>
 						</div>
 					</div>
+					<div class="grid grid-cols-2 gap-2">
+						<div>
+							<label for="m-interval" class="block font-semibold mb-0.5">Zahlungsweise</label>
+							<select
+								id="m-interval"
+								bind:value={editInterval}
+								class="w-full min-h-[38px] px-2 bg-[var(--color-surface)] border border-[var(--color-border-strong)]"
+							>
+								{#each Object.entries(PAYMENT_INTERVAL_LABELS) as [key, label]}
+									<option value={key}>{label}</option>
+								{/each}
+							</select>
+						</div>
+						<div>
+							<label for="m-joined" class="block font-semibold mb-0.5">Eintrittsdatum</label>
+							<input
+								id="m-joined"
+								type="date"
+								bind:value={editJoinedAt}
+								class="w-full min-h-[38px] px-2 bg-[var(--color-surface)] border border-[var(--color-border-strong)]"
+							/>
+						</div>
+					</div>
 					<div>
-						<label for="m-email" class="block font-semibold mb-0.5">E-Mail</label>
+						<label for="m-email" class="block font-semibold mb-0.5">
+							E-Mail{#if detail.account} (Login-Adresse){/if}
+						</label>
 						<input
 							id="m-email"
 							type="email"
+							required={Boolean(detail.account && isAdmin)}
+							disabled={!canEditEmail}
+							aria-describedby={detail.account ? 'm-email-hint' : undefined}
 							bind:value={editEmail}
-							class="w-full min-h-[38px] px-2.5 bg-[var(--color-surface)] border border-[var(--color-border-strong)]"
+							class="w-full min-h-[38px] px-2.5 bg-[var(--color-surface)] border border-[var(--color-border-strong)] disabled:opacity-60 disabled:cursor-not-allowed"
 						/>
+						{#if detail.account}
+							<p id="m-email-hint" class="mt-1 text-[11px] text-[var(--color-ink-muted)]">
+								{#if isAdmin}
+									Ändert auch die Login-E-Mail des App-Zugangs (Passwort bleibt gültig; bestehende Sitzungen des Mitglieds werden abgemeldet).
+								{:else}
+									Die Login-E-Mail eines aktiven App-Zugangs kann nur von Admins geändert werden.
+								{/if}
+							</p>
+						{/if}
 					</div>
 					<div class="grid grid-cols-2 gap-2">
 						<div>
@@ -614,6 +697,16 @@
 							bind:value={editAddress}
 							class="w-full min-h-[38px] px-2.5 bg-[var(--color-surface)] border border-[var(--color-border-strong)]"
 						/>
+					</div>
+					<div>
+						<label for="m-notes" class="block font-semibold mb-0.5">Interne Notizen</label>
+						<textarea
+							id="m-notes"
+							rows="2"
+							maxlength="1000"
+							bind:value={editNotes}
+							class="w-full px-2.5 py-1.5 bg-[var(--color-surface)] border border-[var(--color-border-strong)]"
+						></textarea>
 					</div>
 					<button
 						type="submit"

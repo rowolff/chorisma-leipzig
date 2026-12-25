@@ -1,13 +1,16 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNull, ne } from 'drizzle-orm';
 import type { BatchItem } from 'drizzle-orm/batch';
-import type {
-    ChangeMemberStatus,
-    PromoteTrial,
+import {
+    hasPermission,
+    type ChangeMemberStatus,
+    type PromoteTrial,
+    type UpdateMemberBoard,
 } from '@chorisma/shared';
 import type { AppDb } from '../db/index.js';
 import { runAtomicBatch } from '../db/atomic.js';
 import {
     duesAssessments,
+    invitations,
     members,
     memberStatusHistory,
     session,
@@ -274,4 +277,210 @@ export async function changeMemberStatus(
     await runAtomicBatch(db, statements);
 
     return { status: toStatus, effectiveDate };
+}
+
+/**
+ * Domain-Service für Stammdaten-Änderungen durch Vereinsleitung / Admin.
+ * Synchronisiert Namens- und Login-E-Mail-Änderungen atomar mit dem verknüpften
+ * Better-Auth-Account (`user`), schützt Login-E-Mail-Änderungen auf Admin-Ebene,
+ * widerruft bei Login-E-Mail-Wechsel bestehende Sitzungen (Passwort bleibt erhalten)
+ * und widerruft offene Einladungen bei E-Mail-Korrektur vor Account-Erstellung.
+ */
+export async function updateMemberMasterData(
+    db: AppDb,
+    actor: AuthContextUser | null,
+    memberId: string,
+    input: UpdateMemberBoard,
+    currentSessionId?: string | null,
+): Promise<{
+    loginEmailUpdated: boolean;
+    sessionsRevoked: boolean;
+}> {
+    const [existing] = await db
+        .select()
+        .from(members)
+        .where(eq(members.id, memberId))
+        .limit(1);
+
+    if (!existing) {
+        throw new DomainError('Mitglied nicht gefunden.', 404);
+    }
+
+    const [linkedUser] = await db
+        .select({
+            id: user.id,
+            email: user.email,
+            name: user.name,
+        })
+        .from(user)
+        .where(eq(user.memberId, memberId))
+        .limit(1);
+
+    const now = new Date();
+    const updates: Partial<typeof members.$inferInsert> = {
+        updatedAt: now,
+    };
+
+    const nextFirstName =
+        input.firstName !== undefined ? input.firstName.trim() : existing.firstName;
+    const nextLastName =
+        input.lastName !== undefined ? input.lastName.trim() : existing.lastName;
+    const nextEmail =
+        input.email !== undefined
+            ? (normalizeNullable(input.email)?.toLowerCase() ?? null)
+            : (existing.email?.toLowerCase() ?? null);
+
+    const existingMemberEmail = existing.email?.toLowerCase() ?? null;
+    const memberEmailChanged =
+        input.email !== undefined && nextEmail !== existingMemberEmail;
+    const loginEmailChanged = Boolean(
+        linkedUser &&
+            input.email !== undefined &&
+            nextEmail !== linkedUser.email.toLowerCase(),
+    );
+
+    if (loginEmailChanged) {
+        if (!actor || !hasPermission(actor.role, 'admin:manage_roles')) {
+            throw new DomainError(
+                'Die Login-E-Mail eines aktiven App-Zugangs darf nur von Admins geändert werden.',
+                403,
+            );
+        }
+        if (!nextEmail) {
+            throw new DomainError(
+                'Die E-Mail-Adresse eines aktiven App-Zugangs darf nicht entfernt werden.',
+                400,
+            );
+        }
+    }
+
+    if ((memberEmailChanged || loginEmailChanged) && nextEmail) {
+        const [duplicateMember] = await db
+            .select({ id: members.id })
+            .from(members)
+            .where(and(eq(members.email, nextEmail), ne(members.id, memberId)))
+            .limit(1);
+
+        if (duplicateMember) {
+            throw new DomainError(
+                'Diese E-Mail-Adresse wird bereits von einem anderen Mitglied verwendet.',
+                409,
+            );
+        }
+
+        const userConflictCondition = linkedUser
+            ? and(eq(user.email, nextEmail), ne(user.id, linkedUser.id))
+            : eq(user.email, nextEmail);
+
+        const [duplicateUser] = await db
+            .select({ id: user.id })
+            .from(user)
+            .where(userConflictCondition)
+            .limit(1);
+
+        if (duplicateUser) {
+            throw new DomainError(
+                'Diese E-Mail-Adresse ist bereits mit einem anderen App-Zugang verknüpft.',
+                409,
+            );
+        }
+    }
+
+    if (input.firstName !== undefined) updates.firstName = nextFirstName;
+    if (input.lastName !== undefined) updates.lastName = nextLastName;
+    if (input.nameTag !== undefined) updates.nameTag = normalizeNullable(input.nameTag);
+    if (input.voiceGroup !== undefined) updates.voiceGroup = input.voiceGroup;
+    if (input.email !== undefined) updates.email = nextEmail;
+    if (input.phone !== undefined) updates.phone = normalizeNullable(input.phone);
+    if (input.address !== undefined) updates.address = normalizeNullable(input.address);
+    if (input.birthday !== undefined) updates.birthday = normalizeNullable(input.birthday);
+    if (input.chocolateWish !== undefined)
+        updates.chocolateWish = normalizeNullable(input.chocolateWish);
+    if (input.photoConsent !== undefined) updates.photoConsent = input.photoConsent;
+    if (input.tariff !== undefined) updates.tariff = input.tariff;
+    if (input.paymentInterval !== undefined)
+        updates.paymentInterval = input.paymentInterval;
+    if (input.joinedAt !== undefined) updates.joinedAt = normalizeNullable(input.joinedAt);
+    if (input.leftAt !== undefined) updates.leftAt = normalizeNullable(input.leftAt);
+    if (input.notes !== undefined) updates.notes = normalizeNullable(input.notes);
+
+    const changedParts: string[] = [];
+    if (nextFirstName !== existing.firstName || nextLastName !== existing.lastName) {
+        changedParts.push('Name');
+    }
+    if (loginEmailChanged) {
+        changedParts.push('Login-E-Mail (Sessions widerrufen)');
+    } else if (memberEmailChanged) {
+        changedParts.push('E-Mail');
+    }
+    if (input.joinedAt !== undefined && normalizeNullable(input.joinedAt) !== existing.joinedAt) {
+        changedParts.push('Eintrittsdatum');
+    }
+
+    const memberRef = existing.memberNumber ?? memberId.slice(0, 8);
+    const detailSuffix =
+        changedParts.length > 0 ? ` (${changedParts.join(', ')})` : '';
+
+    const statements: [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]] = [
+        db.update(members).set(updates).where(eq(members.id, memberId)),
+        buildAuditLogInsert(db, {
+            actor,
+            action: loginEmailChanged ? 'member.login_email_changed' : 'member.updated',
+            targetType: 'member',
+            targetId: memberId,
+            summary: `Stammdaten von ${memberRef} bearbeitet${detailSuffix}`,
+            createdAt: now,
+        }),
+    ];
+
+    if (linkedUser) {
+        const nextFullName = `${nextFirstName} ${nextLastName}`.trim();
+        const nameChanged = nextFullName !== linkedUser.name;
+        if (nameChanged || loginEmailChanged) {
+            statements.push(
+                db
+                    .update(user)
+                    .set({
+                        name: nextFullName,
+                        email: loginEmailChanged && nextEmail ? nextEmail : linkedUser.email,
+                        updatedAt: now,
+                    })
+                    .where(eq(user.id, linkedUser.id)),
+            );
+        }
+
+        if (loginEmailChanged) {
+            // Bei Änderung der eigenen Admin-E-Mail die aktuelle Sitzung beibehalten,
+            // bei anderen Accounts alle aktiven Sitzungen widerrufen.
+            const revokeCondition =
+                actor && linkedUser.id === actor.id && currentSessionId
+                    ? and(
+                          eq(session.userId, linkedUser.id),
+                          ne(session.id, currentSessionId),
+                      )
+                    : eq(session.userId, linkedUser.id);
+            statements.push(db.delete(session).where(revokeCondition));
+        }
+    } else if (memberEmailChanged) {
+        // Offene Einladungen für die alte E-Mail-Adresse sicherheitshalber widerrufen
+        statements.push(
+            db
+                .update(invitations)
+                .set({ revokedAt: now })
+                .where(
+                    and(
+                        eq(invitations.memberId, memberId),
+                        isNull(invitations.acceptedAt),
+                        isNull(invitations.revokedAt),
+                    ),
+                ),
+        );
+    }
+
+    await runAtomicBatch(db, statements);
+
+    return {
+        loginEmailUpdated: loginEmailChanged,
+        sessionsRevoked: loginEmailChanged,
+    };
 }
