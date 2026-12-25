@@ -232,7 +232,7 @@
 								href="/board"
 								aria-current={currentPath.startsWith('/board') ? 'page' : undefined}
 								class="px-3 py-2 text-sm font-medium no-underline transition-colors {currentPath.startsWith('/board')
-									? 'bg-[var(--chorisma-purple)] text-[var(--color-ink)] font-semibold'
+									? 'bg-[var(--chorisma-purple)] text-black font-semibold'
 									: 'text-[var(--color-ink)] hover:bg-[var(--color-surface)]'}"
 							>
 								Vereinsleitung

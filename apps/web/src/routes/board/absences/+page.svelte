@@ -166,7 +166,7 @@
 						<button
 							type="button"
 							disabled={savingId === item.memberId}
-							aria-label="Notiz für {item.firstName} {item.lastName} speichern"
+							aria-label="Notiz speichern für {item.firstName} {item.lastName}"
 							onclick={() => handleSaveNote(item.memberId)}
 							class="min-h-[42px] px-4 text-xs font-semibold bg-[var(--color-primary)] text-white cursor-pointer"
 						>
@@ -186,7 +186,7 @@
 							<button
 								type="button"
 								disabled={savingId === item.memberId}
-								aria-label="{item.firstName} {item.lastName} auf Passiv setzen"
+								aria-label="Auf Passiv setzen: {item.firstName} {item.lastName}"
 								onclick={() => handleQuickStatus(item.memberId, 'passive')}
 								class="min-h-[34px] px-3 border border-[var(--color-border-strong)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] text-[var(--color-ink)] font-medium cursor-pointer"
 							>
@@ -195,7 +195,7 @@
 							<button
 								type="button"
 								disabled={savingId === item.memberId}
-								aria-label="Austritt für {item.firstName} {item.lastName} verbuchen"
+								aria-label="Austritt verbuchen für {item.firstName} {item.lastName}"
 								onclick={() => handleQuickStatus(item.memberId, 'left')}
 								class="min-h-[34px] px-3 border border-[var(--color-danger)]/40 bg-[var(--color-danger-bg)] text-[var(--color-danger)] font-medium cursor-pointer"
 							>

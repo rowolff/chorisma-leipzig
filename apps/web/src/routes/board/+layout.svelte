@@ -60,7 +60,7 @@
 					href={item.href}
 					aria-current={isActive(item.href, item.exact) ? 'page' : undefined}
 					class="min-h-[40px] px-3.5 inline-flex items-center text-sm font-medium whitespace-nowrap no-underline transition-colors {isActive(item.href, item.exact)
-						? 'bg-[var(--chorisma-purple)] text-[var(--color-ink)] font-semibold'
+						? 'bg-[var(--chorisma-purple)] text-black font-semibold'
 						: 'bg-[var(--color-surface)] text-[var(--color-ink)] hover:bg-[var(--color-surface-hover)]'}"
 				>
 					{item.label}

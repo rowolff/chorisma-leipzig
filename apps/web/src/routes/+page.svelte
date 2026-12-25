@@ -85,7 +85,9 @@
 	}
 
 	function categoryBadgeTextClass(cat: NewsCategory): string {
-		return cat === 'rehearsal' ? 'text-white' : 'text-[var(--color-ink)]';
+		if (cat === 'rehearsal') return 'text-white';
+		if (cat === 'concert') return 'text-black';
+		return 'text-[var(--color-ink)]';
 	}
 
 	$effect(() => {
@@ -359,7 +361,7 @@
 					{#if canManageNews}
 						<a
 							href="/board/news"
-							class="min-h-[38px] px-3.5 inline-flex items-center text-xs font-semibold bg-[var(--chorisma-purple)] text-[var(--color-ink)] no-underline hover:opacity-90"
+							class="min-h-[38px] px-3.5 inline-flex items-center text-xs font-semibold bg-[var(--chorisma-purple)] text-black no-underline hover:opacity-90"
 						>
 							+ Beitrag verwalten
 						</a>
@@ -382,7 +384,10 @@
 					Aktuell gibt es noch keine News-Beiträge.
 				</div>
 			{:else}
-				<ul class="divide-y divide-[var(--color-border)] border border-[var(--color-border)] bg-[var(--color-canvas)] list-none m-0 p-0">
+				<ul
+					role="list"
+					class="divide-y divide-[var(--color-border)] border border-[var(--color-border)] bg-[var(--color-canvas)] list-none m-0 p-0"
+				>
 					{#each newsPosts as post (post.id)}
 						<li>
 							<a

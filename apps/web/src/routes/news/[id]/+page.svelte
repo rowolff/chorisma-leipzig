@@ -106,7 +106,9 @@
 	}
 
 	function categoryBadgeTextClass(cat: NewsCategory): string {
-		return cat === 'rehearsal' ? 'text-white' : 'text-[var(--color-ink)]';
+		if (cat === 'rehearsal') return 'text-white';
+		if (cat === 'concert') return 'text-black';
+		return 'text-[var(--color-ink)]';
 	}
 
 	function formatDateTime(ts: number): string {
@@ -355,7 +357,7 @@
 					Noch keine Kommentare – starte gerne die Diskussion!
 				</p>
 			{:else}
-				<ol class="space-y-3 list-none m-0 p-0">
+				<ol role="list" class="space-y-3 list-none m-0 p-0">
 					{#each comments as comment (comment.id)}
 						<li>
 						<article

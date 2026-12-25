@@ -94,7 +94,9 @@
 	}
 
 	function categoryBadgeTextClass(cat: NewsCategory): string {
-		return cat === 'rehearsal' ? 'text-white' : 'text-[var(--color-ink)]';
+		if (cat === 'rehearsal') return 'text-white';
+		if (cat === 'concert') return 'text-black';
+		return 'text-[var(--color-ink)]';
 	}
 
 	function formatDate(ts: number): string {
@@ -122,7 +124,7 @@
 			{#if canManageNews}
 				<a
 					href="/board/news"
-					class="min-h-[40px] px-3.5 inline-flex items-center text-xs font-semibold bg-[var(--chorisma-purple)] text-[var(--color-ink)] no-underline hover:opacity-90"
+					class="min-h-[40px] px-3.5 inline-flex items-center text-xs font-semibold bg-[var(--chorisma-purple)] text-black no-underline hover:opacity-90"
 				>
 					+ Beitrag verwalten
 				</a>
@@ -206,6 +208,7 @@
 			</div>
 		{:else if posts.length > 0}
 			<ul
+				role="list"
 				aria-busy={loading}
 				class="divide-y divide-[var(--color-border)] border border-[var(--color-border)] bg-[var(--color-canvas)] transition-opacity list-none m-0 p-0 {loading ? 'opacity-60' : ''}"
 			>

@@ -82,7 +82,10 @@
 			{#if voiceFilter} in {voiceFilter}{/if}
 			{#if searchQuery.trim()} für „{searchQuery.trim()}“{/if}.
 		</p>
-		<ul class="border border-[var(--color-border)] divide-y divide-[var(--color-border)] list-none m-0 p-0">
+		<ul
+			role="list"
+			class="border border-[var(--color-border)] divide-y divide-[var(--color-border)] list-none m-0 p-0"
+		>
 			{#each members as item (item.id)}
 				<li class="p-3.5 flex items-center justify-between gap-3 bg-[var(--color-canvas)]">
 					<div class="flex items-center gap-3 min-w-0">
