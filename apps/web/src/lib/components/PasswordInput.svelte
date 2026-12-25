@@ -46,7 +46,8 @@
 		type="button"
 		{disabled}
 		aria-pressed={visible}
-		aria-label={visible ? 'Passwort verbergen' : 'Passwort anzeigen'}
+		aria-controls={id}
+		aria-label="Passwort anzeigen"
 		title={visible ? 'Passwort verbergen' : 'Passwort anzeigen'}
 		onclick={() => (visible = !visible)}
 		class="absolute inset-y-0 right-0 min-w-[44px] px-2.5 inline-flex items-center justify-center text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--color-primary)] bg-transparent border-0 cursor-pointer disabled:opacity-50"
