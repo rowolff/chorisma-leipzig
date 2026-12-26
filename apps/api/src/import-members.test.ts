@@ -173,6 +173,63 @@ describe('import-members (CSV-Parser, Validierung & D1-SQL-Generator)', () => {
         expect(res.sql).toBe('');
     });
 
+    it('erkennt ungeschlossene Quotes, Spaltenverschiebung, doppelte Skip-Emails, fehlenden Status & defekte Namen/Emails', () => {
+        // 1. Ungeschlossenes Anführungszeichen am Dateiende & kaputtes Quote mitten in Folgezeile
+        const unclosedEof = buildMemberImportSql({
+            membersCsvText: 'Status;Nachname, Vorname;Bemerkung\nAktiv;"Müller, Anna";"offener Text ohne Ende',
+        });
+        expect(unclosedEof.errors.some((e) => e.includes('Nicht geschlossenes Anführungszeichen'))).toBe(true);
+        expect(unclosedEof.sql).toBe('');
+
+        const corruptedQuote = buildMemberImportSql({
+            membersCsvText: 'Status;Nachname, Vorname;Bemerkung\nAktiv;"Müller, Anna";"offener Text\nAktiv;"Schmidt, Bob";ok',
+        });
+        expect(corruptedQuote.errors.some((e) => e.includes('Anführungszeichen'))).toBe(true);
+        expect(corruptedQuote.sql).toBe('');
+
+        // 2. Spaltenverschiebung durch ungequotetes Semikolon
+        const shifted = buildMemberImportSql({
+            membersCsvText: 'Status;Nachname, Vorname;Fotoerlaubnis\nAktiv;"Müller, Anna";Text;ja',
+        });
+        expect(shifted.errors.some((e) => e.includes('Spaltenzahl'))).toBe(true);
+
+        // 3. Anführungszeichen mitten im ungequoteten Feld bleiben Text (verschlucken keine Folgezeile)
+        const midQuote = buildMemberImportSql({
+            membersCsvText: [
+                'Status;Nachname, Vorname;Tarif 2027;Zahlungsintervall;Bemerkung',
+                'Aktiv;"Müller, Anna";Vollzahler;Jährlich;Mag 75" Schokolade',
+                'Aktiv;"Schmidt, Bob";Vollzahler;Jährlich;Normal',
+            ].join('\n'),
+        });
+        expect(midQuote.errors).toEqual([]);
+        expect(midQuote.summary.totalToImport).toBe(2);
+
+        // 4. Doppelte --skip-email wird als Duplikat abgelehnt statt stillschweigend doppelt übersprungen
+        const dupSkip = buildMemberImportSql({
+            membersCsvText: [
+                'Status;Nachname, Vorname;Tarif 2027;Zahlungsintervall;E-Mail',
+                'Aktiv;"Admin, Eins";Vollzahler;Jährlich;admin@example.test',
+                'Aktiv;"Admin, Zwei";Vollzahler;Jährlich;ADMIN@example.test',
+            ].join('\n'),
+            skipEmails: ['admin@example.test'],
+        });
+        expect(dupSkip.errors.some((e) => e.includes('Doppelte E-Mail'))).toBe(true);
+
+        // 5. Fehlender Status, "Ausgetreten" in --members, kaputtes Komma im Namen & ungültige E-Mail
+        const badRows = buildMemberImportSql({
+            membersCsvText: [
+                'Status;Nachname, Vorname;Tarif 2027;Zahlungsintervall;E-Mail',
+                ';Nachname, Vorname;Vollzahler;Jährlich;a@example.test',
+                'Ausgetreten;"Alt, Person";Vollzahler;Jährlich;b@example.test',
+                'Aktiv;", Anna";Vollzahler;Jährlich;c@example.test',
+                'Aktiv;"von Mustermann,";Vollzahler;Jährlich;d@example.test',
+                'Aktiv;"Gut, Name";Vollzahler;Jährlich;anna@example..test',
+            ].join('\n'),
+        });
+        expect(badRows.errors).toHaveLength(5);
+        expect(badRows.sql).toBe('');
+    });
+
     it('unterstützt getrennten --archived-Import ohne Kollision mit bestehenden aktiven E-Mails in D1', () => {
         const archivedOnlyCsv = [
             'Austrittsjahr\tNachname, Vorname\tAdresse\tHandy\tE-Mail\tGeburtstag\tEintritt\tAustritt',

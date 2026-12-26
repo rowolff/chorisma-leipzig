@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { z } from 'zod';
 import {
     VOICE_GROUPS,
     type MemberStatus,
@@ -123,19 +124,30 @@ export function detectCsvDelimiter(csvText: string): ';' | '\t' | ',' {
     return ',';
 }
 
+interface ParsedCsvRow {
+    lineNo: number;
+    fields: Record<string, string>;
+}
+
 /**
- * RFC-4180-kompatibler CSV-Parser mit Auto-Delimiter-Erkennung, BOM-Bereinigung
- * und Unterstützung für gequotete Felder mit Kommas, Semikolons oder Zeilenumbrüchen.
+ * RFC-4180-kompatibler CSV-Parser mit Auto-Delimiter-Erkennung, BOM-Bereinigung,
+ * strenger Quote- und Spaltenzahl-Prüfung (verhindert Spaltenverschiebung bei
+ * ungequoteten Trennzeichen oder offenen Anführungszeichen).
  */
-export function parseCsvText(csvText: string): Array<Record<string, string>> {
+function parseCsvRowsStrict(
+    csvText: string,
+    label: string,
+): { rows: ParsedCsvRow[]; errors: string[] } {
     const cleaned = csvText.replace(/^\uFEFF/, '');
-    if (!cleaned.trim()) return [];
+    if (!cleaned.trim()) return { rows: [], errors: [] };
 
     const delimiter = detectCsvDelimiter(cleaned);
-    const rows: string[][] = [];
+    const rawRows: Array<{ lineNo: number; cells: string[] }> = [];
     let currentRow: string[] = [];
     let currentField = '';
     let inQuotes = false;
+    let currentLine = 1;
+    let rowStartLine = 1;
 
     for (let i = 0; i < cleaned.length; i += 1) {
         const ch = cleaned[i]!;
@@ -147,15 +159,33 @@ export function parseCsvText(csvText: string): Array<Record<string, string>> {
                     currentField += '"';
                     i += 1;
                 } else {
+                    if (
+                        next !== undefined &&
+                        next !== delimiter &&
+                        next !== '\r' &&
+                        next !== '\n'
+                    ) {
+                        return {
+                            rows: [],
+                            errors: [
+                                `${label} Zeile ${rowStartLine}: Ungültiges Zeichen nach schließendem Anführungszeichen – bitte Anführungszeichen prüfen.`,
+                            ],
+                        };
+                    }
                     inQuotes = false;
                 }
             } else {
+                if (ch === '\r' || ch === '\n') {
+                    if (ch === '\r' && next === '\n') i += 1;
+                    currentLine += 1;
+                }
                 currentField += ch;
             }
             continue;
         }
 
-        if (ch === '"') {
+        // Quote-Modus nur am Feldanfang starten (Anführungszeichen mitten im Text bleiben wörtlich)
+        if (ch === '"' && currentField.length === 0) {
             inQuotes = true;
             continue;
         }
@@ -173,39 +203,65 @@ export function parseCsvText(csvText: string): Array<Record<string, string>> {
             currentRow.push(currentField);
             currentField = '';
             if (currentRow.some((cell) => cell.trim().length > 0)) {
-                rows.push(currentRow);
+                rawRows.push({ lineNo: rowStartLine, cells: currentRow });
             }
             currentRow = [];
+            currentLine += 1;
+            rowStartLine = currentLine;
             continue;
         }
 
         currentField += ch;
     }
 
+    if (inQuotes) {
+        return {
+            rows: [],
+            errors: [
+                `${label} Zeile ${rowStartLine}: Nicht geschlossenes Anführungszeichen (") am Dateiende erkannt – Import abgebrochen.`,
+            ],
+        };
+    }
+
     if (currentField.length > 0 || currentRow.length > 0) {
         currentRow.push(currentField);
         if (currentRow.some((cell) => cell.trim().length > 0)) {
-            rows.push(currentRow);
+            rawRows.push({ lineNo: rowStartLine, cells: currentRow });
         }
     }
 
-    if (rows.length < 2) return [];
+    if (rawRows.length < 2) return { rows: [], errors: [] };
 
-    const headers = rows[0]!.map(normalizeHeader);
-    const records: Array<Record<string, string>> = [];
+    const headers = rawRows[0]!.cells.map(normalizeHeader);
+    const records: ParsedCsvRow[] = [];
+    const errors: string[] = [];
 
-    for (let r = 1; r < rows.length; r += 1) {
-        const row = rows[r]!;
-        const record: Record<string, string> = {};
+    for (let r = 1; r < rawRows.length; r += 1) {
+        const entry = rawRows[r]!;
+        if (entry.cells.length !== headers.length) {
+            errors.push(
+                `${label} Zeile ${entry.lineNo}: Spaltenzahl (${entry.cells.length}) weicht von Kopfzeile (${headers.length}) ab – bitte ungequotete Trennzeichen prüfen.`,
+            );
+            continue;
+        }
+        const fields: Record<string, string> = {};
         for (let c = 0; c < headers.length; c += 1) {
             const key = headers[c];
             if (!key) continue;
-            record[key] = (row[c] ?? '').trim();
+            fields[key] = (entry.cells[c] ?? '').trim();
         }
-        records.push(record);
+        records.push({ lineNo: entry.lineNo, fields });
     }
 
-    return records;
+    return { rows: records, errors };
+}
+
+export function parseCsvText(csvText: string): Array<Record<string, string>> {
+    const { rows, errors } = parseCsvRowsStrict(csvText, 'CSV');
+    if (errors.length > 0) {
+        throw new Error(errors.join('\n'));
+    }
+    return rows.map((r) => r.fields);
 }
 
 function getColumn(row: Record<string, string>, candidates: string[]): string {
@@ -276,12 +332,13 @@ export function splitFullName(
     if (!trimmed) return null;
 
     const commaIdx = trimmed.indexOf(',');
-    if (commaIdx > 0) {
+    if (commaIdx !== -1) {
         const lastName = trimmed.slice(0, commaIdx).trim();
         const firstName = trimmed.slice(commaIdx + 1).trim();
         if (firstName && lastName) {
             return { firstName, lastName, usedSpaceFallback: false };
         }
+        return null;
     }
 
     const parts = trimmed.split(/\s+/).filter(Boolean);
@@ -317,7 +374,7 @@ function mapStatus(raw: string): MemberStatus | null {
 
 function mapTariff(raw: string): Tariff | null {
     const normalized = raw.trim().toLowerCase();
-    if (!normalized) return 'full';
+    if (!normalized) return null;
     if (normalized === 'vollzahler' || normalized === 'full') return 'full';
     if (
         normalized === 'ermäßigt' ||
@@ -338,7 +395,8 @@ function mapTariff(raw: string): Tariff | null {
 
 function mapPaymentInterval(raw: string): PaymentInterval | null {
     const normalized = raw.trim().toLowerCase();
-    if (!normalized || normalized === 'keine' || normalized === 'none') {
+    if (!normalized) return null;
+    if (normalized === 'keine' || normalized === 'none') {
         return 'none';
     }
     if (normalized === 'jährlich' || normalized === 'jaehrlich' || normalized === 'yearly') {
@@ -385,8 +443,10 @@ function mapPhotoConsent(raw: string): {
     };
 }
 
+const EmailSchema = z.string().email();
+
 function isValidEmailSyntax(email: string): boolean {
-    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+    return EmailSchema.safeParse(email).success;
 }
 
 function appendNote(base: string | null, addition: string): string {
@@ -419,20 +479,32 @@ export function buildMemberImportSql(
     const warnings: string[] = [];
     const errors: string[] = [];
     const parsedMembers: ParsedImportMember[] = [];
+    const seenEmailsInMembersCsv = new Set<string>();
     const seenEmails = new Set<string>(skipEmailSet);
 
     let skippedExistingCount = 0;
     let archivedDuplicateEmailsCleared = 0;
 
     // --- 1. Aktive / Passive / Pausierte Mitglieder ---
-    const memberRows = options.membersCsvText
-        ? parseCsvText(options.membersCsvText)
-        : [];
-    for (let i = 0; i < memberRows.length; i += 1) {
-        const row = memberRows[i]!;
-        const lineNo = i + 2; // Zeile 1 = Header
+    const memberCsvParsed = options.membersCsvText
+        ? parseCsvRowsStrict(options.membersCsvText, 'Mitglieder-CSV')
+        : { rows: [], errors: [] };
+    errors.push(...memberCsvParsed.errors);
+
+    for (const entry of memberCsvParsed.rows) {
+        const row = entry.fields;
+        const lineNo = entry.lineNo;
 
         const rawEmail = getColumn(row, ['e-mail', 'email']).toLowerCase();
+        if (rawEmail) {
+            if (seenEmailsInMembersCsv.has(rawEmail)) {
+                errors.push(
+                    `Mitglieder-CSV Zeile ${lineNo}: Doppelte E-Mail-Adresse innerhalb der Mitgliederliste.`,
+                );
+                continue;
+            }
+            seenEmailsInMembersCsv.add(rawEmail);
+        }
         if (rawEmail && skipEmailSet.has(rawEmail)) {
             skippedExistingCount += 1;
             continue;
@@ -455,7 +527,13 @@ export function buildMemberImportSql(
             );
         }
 
-        const rawStatus = getColumn(row, ['status']) || 'Aktiv';
+        const rawStatus = getColumn(row, ['status']);
+        if (!rawStatus) {
+            errors.push(
+                `Mitglieder-CSV Zeile ${lineNo}: Status fehlt (erwartet z. B. "Aktiv", "Passiv" oder "Inaktiv / Pausiert"). Wurde eventuell die Ausgetretenen-CSV an --members übergeben?`,
+            );
+            continue;
+        }
         const status = mapStatus(rawStatus);
         if (!status) {
             errors.push(
@@ -463,23 +541,47 @@ export function buildMemberImportSql(
             );
             continue;
         }
-
-        const rawTariff = getColumn(row, ['tarif 2027', 'tarif']);
-        const tariff = mapTariff(rawTariff);
-        if (!tariff) {
+        if (status === 'left') {
             errors.push(
-                `Mitglieder-CSV Zeile ${lineNo}: Unbekannter Tarif "${rawTariff}".`,
+                `Mitglieder-CSV Zeile ${lineNo}: Ausgetretene Mitglieder bitte über --archived importieren, damit Austrittsdaten vollständig übernommen werden.`,
             );
             continue;
         }
 
-        const rawInterval = getColumn(row, ['zahlungsintervall', 'zahlungsweise']);
-        const paymentInterval = mapPaymentInterval(rawInterval);
-        if (!paymentInterval) {
-            errors.push(
-                `Mitglieder-CSV Zeile ${lineNo}: Unbekanntes Zahlungsintervall "${rawInterval}".`,
+        const rawTariff = getColumn(row, ['tarif 2027', 'tarif']);
+        let tariff: Tariff;
+        if (!rawTariff) {
+            tariff = 'full';
+            warnings.push(
+                `Mitglieder-CSV Zeile ${lineNo}: Tarif fehlt -> auf "Vollzahler" (Standard) gesetzt.`,
             );
-            continue;
+        } else {
+            const mappedTariff = mapTariff(rawTariff);
+            if (!mappedTariff) {
+                errors.push(
+                    `Mitglieder-CSV Zeile ${lineNo}: Unbekannter Tarif "${rawTariff}".`,
+                );
+                continue;
+            }
+            tariff = mappedTariff;
+        }
+
+        const rawInterval = getColumn(row, ['zahlungsintervall', 'zahlungsweise']);
+        let paymentInterval: PaymentInterval;
+        if (!rawInterval) {
+            paymentInterval = tariff === 'exempt' ? 'none' : 'yearly';
+            warnings.push(
+                `Mitglieder-CSV Zeile ${lineNo}: Zahlungsintervall fehlt -> auf "${paymentInterval === 'yearly' ? 'Jährlich' : 'Keine'}" gesetzt.`,
+            );
+        } else {
+            const mappedInterval = mapPaymentInterval(rawInterval);
+            if (!mappedInterval) {
+                errors.push(
+                    `Mitglieder-CSV Zeile ${lineNo}: Unbekanntes Zahlungsintervall "${rawInterval}".`,
+                );
+                continue;
+            }
+            paymentInterval = mappedInterval;
         }
 
         let email: string | null = rawEmail || null;
@@ -487,12 +589,6 @@ export function buildMemberImportSql(
             if (!isValidEmailSyntax(email)) {
                 errors.push(
                     `Mitglieder-CSV Zeile ${lineNo}: Ungültiges E-Mail-Format.`,
-                );
-                continue;
-            }
-            if (seenEmails.has(email)) {
-                errors.push(
-                    `Mitglieder-CSV Zeile ${lineNo}: Doppelte E-Mail-Adresse innerhalb der Mitgliederliste.`,
                 );
                 continue;
             }
@@ -543,7 +639,7 @@ export function buildMemberImportSql(
 
         const nameTag = getColumn(row, ['namensschild']) || nameParts.firstName;
         const memberNumber =
-            status === 'left' || status === 'trial'
+            status === 'trial'
                 ? null
                 : formatMemberNumber(nextNumber++);
 
@@ -572,10 +668,14 @@ export function buildMemberImportSql(
 
     // --- 2. Optional: Ausgetretene Mitglieder (Archiv, memberNumber = NULL) ---
     if (options.archivedCsvText && options.archivedCsvText.trim().length > 0) {
-        const archivedRows = parseCsvText(options.archivedCsvText);
-        for (let i = 0; i < archivedRows.length; i += 1) {
-            const row = archivedRows[i]!;
-            const lineNo = i + 2;
+        const archivedCsvParsed = parseCsvRowsStrict(
+            options.archivedCsvText,
+            'Ausgetretene-CSV',
+        );
+        errors.push(...archivedCsvParsed.errors);
+        for (const entry of archivedCsvParsed.rows) {
+            const row = entry.fields;
+            const lineNo = entry.lineNo;
 
             const nameParts = splitFullName(
                 getColumn(row, ['nachname, vorname', 'name']),
@@ -777,13 +877,16 @@ export function buildMemberImportSql(
                     .join(', ')});`,
             );
         } else {
+            // Bei passiven/pausierten Mitgliedern liegt kein Statuswechsel-Datum vor ->
+            // joinedAt bleibt in members.joined_at erhalten; die Historie dokumentiert den Ist-Status zum Importtag.
+            const effectiveDate = m.status === 'active' ? (m.joinedAt ?? today) : today;
             sqlLines.push(
                 `INSERT INTO "member_status_history" ("id", "member_id", "from_status", "to_status", "effective_date", "reason", "changed_by_user_id", "created_at") VALUES (${[
                     crypto.randomUUID(),
                     m.id,
                     null,
                     m.status,
-                    m.joinedAt ?? today,
+                    effectiveDate,
                     'CSV-Erstimport',
                     null,
                     nowMs,
@@ -907,6 +1010,15 @@ Hinweise:
 `);
 }
 
+function writePrivateFile(filePath: string, content: string): void {
+    // Vorhandene Datei entfernen, damit Dateirechte garantiert 0600 sind (auch bei Überschreiben)
+    if (fs.existsSync(filePath)) {
+        fs.unlinkSync(filePath);
+    }
+    fs.writeFileSync(filePath, content, { encoding: 'utf-8', mode: 0o600 });
+    fs.chmodSync(filePath, 0o600);
+}
+
 function runCli(): void {
     const args = parseCliArgs(process.argv.slice(2));
     if (!args.membersPath && !args.archivedPath) {
@@ -916,11 +1028,12 @@ function runCli(): void {
         );
     }
 
+    const baseDir = process.env.INIT_CWD || process.cwd();
     const membersCsvText = args.membersPath
-        ? fs.readFileSync(args.membersPath, 'utf-8')
+        ? fs.readFileSync(path.resolve(baseDir, args.membersPath), 'utf-8')
         : undefined;
     const archivedCsvText = args.archivedPath
-        ? fs.readFileSync(args.archivedPath, 'utf-8')
+        ? fs.readFileSync(path.resolve(baseDir, args.archivedPath), 'utf-8')
         : undefined;
 
     const result = buildMemberImportSql({
@@ -979,11 +1092,11 @@ function runCli(): void {
     fs.mkdirSync(wranglerDir, { recursive: true });
 
     const sqlPath = path.join(wranglerDir, 'import-members.sql');
-    fs.writeFileSync(sqlPath, result.sql, { encoding: 'utf-8', mode: 0o600 });
+    writePrivateFile(sqlPath, result.sql);
 
     if (args.d1Id) {
         const cfgPath = path.join(wranglerDir, 'import-d1.toml');
-        fs.writeFileSync(
+        writePrivateFile(
             cfgPath,
             [
                 'name = "chorisma-api-prod"',
@@ -995,18 +1108,17 @@ function runCli(): void {
                 `database_id = "${args.d1Id}"`,
                 '',
             ].join('\n'),
-            { encoding: 'utf-8', mode: 0o600 },
         );
-        console.log('\n✅ Lokale Import-Dateien unter apps/api/.wrangler/ (im .gitignore) erzeugt.');
+        console.log('\n✅ Lokale Import-Dateien unter apps/api/.wrangler/ (im .gitignore, Modus 0600) erzeugt.');
+        console.log('⚠️  Bitte kurz prüfen, dass --d1-id wirklich die PRODUCTION-D1-ID (niemals Staging!) ist.');
         console.log('\nGegen Production D1 ausführen und Dateien direkt wieder löschen:');
         console.log(
             '  cd apps/api && npx wrangler d1 execute chorisma-db-prod --config .wrangler/import-d1.toml --remote --file=.wrangler/import-members.sql && rm -f .wrangler/import-members.sql .wrangler/import-d1.toml\n',
         );
     } else {
-        console.log('\n✅ Lokale SQL-Datei apps/api/.wrangler/import-members.sql (im .gitignore) erzeugt.');
-        console.log('\nGegen Production D1 ausführen (vom Repo-Root aus) und Datei direkt wieder löschen:');
+        console.log('\n✅ Lokale SQL-Datei apps/api/.wrangler/import-members.sql (im .gitignore, Modus 0600) erzeugt.');
         console.log(
-            '  npx wrangler d1 execute chorisma-db-prod --remote --file=apps/api/.wrangler/import-members.sql && rm -f apps/api/.wrangler/import-members.sql\n',
+            'Hinweis: Da apps/api/wrangler.toml bewusst eine Platzhalter-ID enthält, starte den Befehl zum Ausführen per Wrangler erneut mit --write --d1-id <PROD_D1_ID> (oder führe die SQL-Datei direkt in der Cloudflare D1 Console aus und lösche sie danach mit `rm -f apps/api/.wrangler/import-members.sql`).\n',
         );
     }
 }
