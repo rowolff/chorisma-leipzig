@@ -811,6 +811,14 @@ export function buildMemberImportSql(
             byTariff[m.tariff] += 1;
         }
 
+        // Bei aktiven/passiven/pausierten Mitgliedern ggf. kollidierende Alt-Archiv-E-Mails (Wiedereintritt
+        // bei vorherigem --archived-Lauf) bereinigen, damit beide Import-Reihenfolgen funktionieren.
+        if (m.status !== 'left' && m.email) {
+            sqlLines.push(
+                `UPDATE "members" SET "email" = NULL WHERE "status" = 'left' AND "email" = ${sqlLiteral(m.email)};`,
+            );
+        }
+
         // Bei Archiv-Einträgen schützt CASE WHEN EXISTS(...) zusätzlich vor UNIQUE-Kollisionen
         // mit bereits zuvor importierten aktiven Mitgliedern (z. B. bei getrenntem --archived-Lauf).
         const emailSqlExpr =
@@ -869,7 +877,9 @@ export function buildMemberImportSql(
                     m.joinedAt ? 'active' : null,
                     'left',
                     m.leftAt ?? today,
-                    'CSV-Erstimport (Archiv)',
+                    m.leftAt
+                        ? 'CSV-Erstimport (Archiv)'
+                        : 'CSV-Erstimport (Archiv, Austrittsdatum unbekannt)',
                     null,
                     nowMs,
                 ]
@@ -1113,7 +1123,7 @@ function runCli(): void {
         console.log('⚠️  Bitte kurz prüfen, dass --d1-id wirklich die PRODUCTION-D1-ID (niemals Staging!) ist.');
         console.log('\nGegen Production D1 ausführen und Dateien direkt wieder löschen:');
         console.log(
-            '  cd apps/api && npx wrangler d1 execute chorisma-db-prod --config .wrangler/import-d1.toml --remote --file=.wrangler/import-members.sql && rm -f .wrangler/import-members.sql .wrangler/import-d1.toml\n',
+            '  cd apps/api && pnpm exec wrangler d1 execute chorisma-db-prod --config .wrangler/import-d1.toml --remote --file=.wrangler/import-members.sql && rm -f .wrangler/import-members.sql .wrangler/import-d1.toml\n',
         );
     } else {
         console.log('\n✅ Lokale SQL-Datei apps/api/.wrangler/import-members.sql (im .gitignore, Modus 0600) erzeugt.');
