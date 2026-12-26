@@ -680,6 +680,151 @@ describe('Phase 1 Vorstands-Verwaltung, Proben-Tracking & Finanzen', () => {
             testEnv,
         );
         expect(otherAdminMe.status).toBe(401);
+
+        // 6. E-Mail-Korrektur vor Account-Erstellung widerruft offene Einladungen sauber
+        const createMemberRes = await app.request(
+            '/api/board/members',
+            {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${boardToken}`,
+                },
+                body: JSON.stringify({
+                    firstName: 'Hanna',
+                    lastName: 'Einladung',
+                    status: 'active',
+                    voiceGroup: 'Alt 1',
+                    email: 'typo.hanna@example.test',
+                }),
+            },
+            testEnv,
+        );
+        expect(createMemberRes.status).toBe(201);
+        const { id: newMemberId } = (await createMemberRes.json()) as { id: string };
+
+        const invRes = await app.request(
+            '/api/board/invitations',
+            {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${boardToken}`,
+                },
+                body: JSON.stringify({
+                    memberId: newMemberId,
+                    role: 'member',
+                }),
+            },
+            testEnv,
+        );
+        expect(invRes.status).toBe(201);
+        const invBody = (await invRes.json()) as {
+            invitation: { inviteUrl: string };
+        };
+        const oldToken = new URL(invBody.invitation.inviteUrl).searchParams.get('token')!;
+        expect(oldToken).toBeTruthy();
+
+        // Unveränderte E-Mail erhält die bestehende Einladung
+        const sameEmailRes = await app.request(
+            `/api/board/members/${newMemberId}`,
+            {
+                method: 'PATCH',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${boardToken}`,
+                },
+                body: JSON.stringify({
+                    email: 'typo.hanna@example.test',
+                    notes: 'Notiz ergänzt',
+                }),
+            },
+            testEnv,
+        );
+        expect(sameEmailRes.status).toBe(200);
+        const sameEmailBody = (await sameEmailRes.json()) as {
+            invitationsRevoked: boolean;
+        };
+        expect(sameEmailBody.invitationsRevoked).toBe(false);
+
+        const verifyStillValid = await app.request(
+            `/api/invitations/verify?token=${oldToken}`,
+            {},
+            testEnv,
+        );
+        expect(verifyStillValid.status).toBe(200);
+
+        // E-Mail korrigieren -> alte Einladung wird widerrufen (404 bei verify & accept)
+        const fixEmailRes = await app.request(
+            `/api/board/members/${newMemberId}`,
+            {
+                method: 'PATCH',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${boardToken}`,
+                },
+                body: JSON.stringify({
+                    email: 'korrekt.hanna@example.test',
+                }),
+            },
+            testEnv,
+        );
+        expect(fixEmailRes.status).toBe(200);
+        const fixEmailBody = (await fixEmailRes.json()) as {
+            invitationsRevoked: boolean;
+        };
+        expect(fixEmailBody.invitationsRevoked).toBe(true);
+
+        const verifyRevoked = await app.request(
+            `/api/invitations/verify?token=${oldToken}`,
+            {},
+            testEnv,
+        );
+        expect(verifyRevoked.status).toBe(404);
+
+        const acceptRevoked = await app.request(
+            '/api/invitations/accept',
+            {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    token: oldToken,
+                    password: 'SicheresTestPasswort2026!',
+                }),
+            },
+            testEnv,
+        );
+        expect(acceptRevoked.status).toBe(404);
+
+        // Neue Einladung nutzt die korrigierte E-Mail-Adresse
+        const newInvRes = await app.request(
+            '/api/board/invitations',
+            {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${boardToken}`,
+                },
+                body: JSON.stringify({
+                    memberId: newMemberId,
+                    role: 'member',
+                }),
+            },
+            testEnv,
+        );
+        expect(newInvRes.status).toBe(201);
+        const newInvBody = (await newInvRes.json()) as {
+            invitation: { inviteUrl: string };
+        };
+        const newToken = new URL(newInvBody.invitation.inviteUrl).searchParams.get('token')!;
+        const verifyNew = await app.request(
+            `/api/invitations/verify?token=${newToken}`,
+            {},
+            testEnv,
+        );
+        expect(verifyNew.status).toBe(200);
+        const verifyNewBody = (await verifyNew.json()) as { email: string };
+        expect(verifyNewBody.email).toBe('korrekt.hanna@example.test');
     });
 
     it('sperrt Account und widerruft Sessions sofort bei Austritt (status = left)', async () => {

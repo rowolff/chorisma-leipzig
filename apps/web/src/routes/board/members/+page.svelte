@@ -159,7 +159,11 @@
 		feedback = null;
 		try {
 			const normalizedEditEmail = editEmail.trim().toLowerCase();
-			const emailChanged = canEditEmail && normalizedEditEmail !== originalEmail;
+			const memberEmail = (detail?.member.email ?? '').trim().toLowerCase();
+			const emailChanged =
+				canEditEmail &&
+				(normalizedEditEmail !== originalEmail ||
+					(Boolean(detail?.account) && normalizedEditEmail !== memberEmail));
 			const res = await updateBoardMember(selectedId, {
 				firstName: editFirstName.trim(),
 				lastName: editLastName.trim(),
