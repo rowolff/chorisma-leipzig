@@ -144,7 +144,6 @@ export async function createInvitationForMember(
             `Der Link ist ${days} Tage gültig.`,
         ].join('\n'),
         html: renderChorismaEmailHtml({
-            preheader: `Einladung zur CHORisma Leipzig Mitglieder-App (${days} Tage gültig)`,
             eyebrow: 'CHORisma Leipzig e.V. · Einladung',
             headline: 'Willkommen in der Mitglieder-App',
             greeting,
