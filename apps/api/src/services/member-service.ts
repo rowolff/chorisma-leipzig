@@ -1,4 +1,4 @@
-import { and, eq, isNull, like, ne } from 'drizzle-orm';
+import { and, eq, gt, isNull, like, ne } from 'drizzle-orm';
 import type { BatchItem } from 'drizzle-orm/batch';
 import {
     hasPermission,
@@ -436,7 +436,7 @@ export async function updateMemberMasterData(
     ];
 
     let hasOpenInvitation = false;
-    if (!linkedUser && memberEmailChanged) {
+    if (memberEmailChanged || loginEmailChanged) {
         const [openInvite] = await db
             .select({ id: invitations.id })
             .from(invitations)
@@ -445,6 +445,7 @@ export async function updateMemberMasterData(
                     eq(invitations.memberId, memberId),
                     isNull(invitations.acceptedAt),
                     isNull(invitations.revokedAt),
+                    gt(invitations.expiresAt, now),
                 ),
             )
             .limit(1);
@@ -499,8 +500,10 @@ export async function updateMemberMasterData(
                     ),
             );
         }
-    } else if (memberEmailChanged) {
-        // Offene Einladungen für die alte E-Mail-Adresse sicherheitshalber widerrufen
+    }
+
+    if (memberEmailChanged || loginEmailChanged) {
+        // Alle noch offenen, nicht abgelaufenen Einladungen für die alte E-Mail-Adresse widerrufen
         statements.push(
             db
                 .update(invitations)
@@ -510,6 +513,7 @@ export async function updateMemberMasterData(
                         eq(invitations.memberId, memberId),
                         isNull(invitations.acceptedAt),
                         isNull(invitations.revokedAt),
+                        gt(invitations.expiresAt, now),
                     ),
                 ),
         );
