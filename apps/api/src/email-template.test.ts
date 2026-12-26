@@ -126,7 +126,6 @@ describe('email-template (XSS-sicheres CHORisma HTML-E-Mail-Layout)', () => {
 
     it('baut ein vollständiges CHORisma-HTML-Dokument mit 6-Farben-Leiste, CTA, PDFs und Signatur', () => {
         const html = renderChorismaEmailHtml({
-            preheader: 'Konzertprogramm & Infos',
             eyebrow: 'CHORisma Leipzig e.V. · Konzert',
             headline: 'Sommerkonzert <2026>',
             greeting: 'Hallo Robert,',
@@ -181,8 +180,11 @@ describe('email-template (XSS-sicheres CHORisma HTML-E-Mail-Layout)', () => {
         expect(html).toContain(
             'href="https://e.pcloud.link/publink/show?code=kZLXDtZdpejKLiCMAbvTb833Hwzcpmmmy3y"',
         );
-        // Keine externen Bilder / Tracking-Pixel
+        // Keine externen Bilder / Tracking-Pixel und kein versteckter Text (vermeidet SpamAssassin FONT_INVIS_MSGID)
         expect(html).not.toContain('<img');
+        expect(html).not.toContain('display: none');
+        expect(html).not.toContain('opacity: 0');
+        expect(html).not.toContain('font-size: 1px');
         expect(escapeHtml(`A & "B" 'C'`)).toBe('A &amp; &quot;B&quot; &#39;C&#39;');
     });
 });

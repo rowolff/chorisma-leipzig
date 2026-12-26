@@ -813,7 +813,6 @@ export async function publishNewsPost(
         const trimmedTitle = input.title.trim();
         const postUrl = `${baseUrl}/news/${postId}`;
         const plainBody = stripMarkdownForPlainText(input.bodyMarkdown);
-        const preheader = plainBody.replace(/\s+/g, ' ').trim().slice(0, 140);
         const attachmentLinks = linkedAttachments.map((att) => ({
             fileName: att.fileName,
             url: `${baseUrl}/api/news/attachments/${att.id}`,
@@ -857,7 +856,6 @@ export async function publishNewsPost(
                                 .filter((line) => line !== undefined)
                                 .join('\n'),
                             html: renderChorismaEmailHtml({
-                                preheader,
                                 eyebrow: `CHORisma Leipzig e.V. · ${NEWS_CATEGORY_LABELS[input.category]}`,
                                 headline: trimmedTitle,
                                 greeting,

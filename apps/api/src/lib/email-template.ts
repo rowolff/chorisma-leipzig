@@ -302,7 +302,6 @@ export interface EmailAttachmentLink {
 }
 
 export interface ChorismaEmailTemplateOptions {
-    preheader?: string;
     eyebrow?: string;
     headline: string;
     greeting: string;
@@ -325,7 +324,6 @@ export function renderChorismaEmailHtml(
     options: ChorismaEmailTemplateOptions,
 ): string {
     const eyebrow = options.eyebrow ?? 'CHORisma Leipzig e.V.';
-    const preheader = options.preheader ? escapeHtml(options.preheader) : '';
     const safeHeadline = escapeHtml(options.headline);
     const safeGreeting = escapeHtml(options.greeting);
     const bodyHtml = renderMarkdownForEmailHtml(options.bodyMarkdown);
@@ -408,11 +406,6 @@ export function renderChorismaEmailHtml(
   <title>${safeHeadline}</title>
 </head>
 <body style="margin: 0; padding: 0; background-color: #f7f8f8; font-family: ${FONT_STACK}; color: #1e2529; -webkit-font-smoothing: antialiased;">
-  ${
-      preheader
-          ? `<div style="display: none; max-height: 0; overflow: hidden; opacity: 0; font-size: 1px; line-height: 1px; color: #f7f8f8;">${preheader}</div>`
-          : ''
-  }
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #f7f8f8; padding: 20px 12px;">
     <tr>
       <td align="center">
