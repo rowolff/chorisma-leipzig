@@ -16,6 +16,7 @@
     "db:generate": "pnpm --filter @chorisma/api db:generate",
     "db:migrate:local": "pnpm --filter @chorisma/api db:migrate:local",
     "db:seed:local": "pnpm --filter @chorisma/api db:seed:local",
+    "db:import-members": "pnpm --filter @chorisma/api db:import-members",
     "db:reset:local": "pnpm --filter @chorisma/api db:reset:local"
   },
   "pnpm": {

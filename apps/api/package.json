@@ -12,6 +12,7 @@
     "db:seed:local": "APP_ENV=local ALLOW_SEED=true tsx src/db/seed.ts",
     "db:seed:staging:sql": "APP_ENV=staging ALLOW_SEED=true tsx src/db/export-staging-seed-sql.ts .wrangler/staging-seed.sql",
     "db:bootstrap-admin": "tsx src/db/bootstrap-admin.ts",
+    "db:import-members": "tsx src/db/import-members.ts",
     "db:reset:local": "rm -rf .wrangler/state/v3/d1 && pnpm db:migrate:local && pnpm db:seed:local"
   },
   "dependencies": {
