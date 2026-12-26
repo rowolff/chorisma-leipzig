@@ -677,6 +677,14 @@ export function buildMemberImportSql(
             const row = entry.fields;
             const lineNo = entry.lineNo;
 
+            const rawArchivedStatus = getColumn(row, ['status']);
+            if (rawArchivedStatus && mapStatus(rawArchivedStatus) !== 'left') {
+                errors.push(
+                    `Ausgetretene-CSV Zeile ${lineNo}: Status "${rawArchivedStatus}" ist kein Austritt – wurde eventuell die aktive Mitglieder-CSV an --archived übergeben?`,
+                );
+                continue;
+            }
+
             const nameParts = splitFullName(
                 getColumn(row, ['nachname, vorname', 'name']),
                 getColumn(row, ['vorname']),
@@ -1029,6 +1037,17 @@ function writePrivateFile(filePath: string, content: string): void {
     fs.chmodSync(filePath, 0o600);
 }
 
+function readUtf8Strict(filePath: string): string {
+    const rawBytes = fs.readFileSync(filePath);
+    try {
+        return new TextDecoder('utf-8', { fatal: true }).decode(rawBytes);
+    } catch {
+        throw new Error(
+            `Datei "${filePath}" ist kein gültiges UTF-8 (z. B. Windows-1252 aus Excel – Umlaute würden zerstört). Bitte als "CSV UTF-8" neu exportieren.`,
+        );
+    }
+}
+
 function runCli(): void {
     const args = parseCliArgs(process.argv.slice(2));
     if (!args.membersPath && !args.archivedPath) {
@@ -1040,10 +1059,10 @@ function runCli(): void {
 
     const baseDir = process.env.INIT_CWD || process.cwd();
     const membersCsvText = args.membersPath
-        ? fs.readFileSync(path.resolve(baseDir, args.membersPath), 'utf-8')
+        ? readUtf8Strict(path.resolve(baseDir, args.membersPath))
         : undefined;
     const archivedCsvText = args.archivedPath
-        ? fs.readFileSync(path.resolve(baseDir, args.archivedPath), 'utf-8')
+        ? readUtf8Strict(path.resolve(baseDir, args.archivedPath))
         : undefined;
 
     const result = buildMemberImportSql({
