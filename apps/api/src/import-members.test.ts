@@ -172,4 +172,40 @@ describe('import-members (CSV-Parser, Validierung & D1-SQL-Generator)', () => {
         expect(res.errors.length).toBeGreaterThan(0);
         expect(res.sql).toBe('');
     });
+
+    it('unterstützt getrennten --archived-Import ohne Kollision mit bestehenden aktiven E-Mails in D1', () => {
+        const archivedOnlyCsv = [
+            'Austrittsjahr\tNachname, Vorname\tAdresse\tHandy\tE-Mail\tGeburtstag\tEintritt\tAustritt',
+            '2022\tWiedereintritt, Admin\tMusterstr. 1\t\tadmin@example.test\t03.07.1983\t01.01.2020\t31.12.2022',
+            '2023\tEhemalig, Eva\tWeg 2\t\teva.alt@example.test\t05.05.1990\t01.05.2018\t30.06.2023',
+        ].join('\n');
+
+        const res = buildMemberImportSql({
+            archivedCsvText: archivedOnlyCsv,
+            now: new Date('2026-12-26T10:00:00Z'),
+        });
+        expect(res.errors).toEqual([]);
+        expect(res.summary.archivedCount).toBe(2);
+        expect(res.summary.activeCount).toBe(0);
+
+        const sqlite = new Database(':memory:');
+        sqlite.pragma('foreign_keys = ON');
+        applyDrizzleMigrations(sqlite);
+
+        // Bestehendes aktives Mitglied mit derselben E-Mail wie im Archiv (Wiedereintritt)
+        sqlite.exec(`
+            INSERT INTO "members" ("id", "member_number", "status", "first_name", "last_name", "email", "photo_consent", "tariff", "payment_interval", "scarf_issued", "folder_issued", "created_at", "updated_at")
+            VALUES ('00000000-0000-4000-8000-000000000001', 'M-001', 'active', 'Admin', 'Aktiv', 'admin@example.test', 0, 'full', 'yearly', 0, 0, 1700000000000, 1700000000000);
+        `);
+
+        expect(() => sqlite.exec(res.sql)).not.toThrow();
+
+        const archived = sqlite
+            .prepare(`SELECT last_name, email, member_number FROM members WHERE status = 'left' ORDER BY last_name`)
+            .all() as Array<{ last_name: string; email: string | null; member_number: string | null }>;
+        expect(archived).toEqual([
+            { last_name: 'Ehemalig', email: 'eva.alt@example.test', member_number: null },
+            { last_name: 'Wiedereintritt', email: null, member_number: null },
+        ]);
+    });
 });

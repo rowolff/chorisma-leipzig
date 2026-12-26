@@ -10,7 +10,7 @@ import {
 } from '@chorisma/shared';
 
 export interface ImportMembersOptions {
-    membersCsvText: string;
+    membersCsvText?: string;
     archivedCsvText?: string;
     skipEmails?: string[];
     startMemberNumber?: number;
@@ -425,7 +425,9 @@ export function buildMemberImportSql(
     let archivedDuplicateEmailsCleared = 0;
 
     // --- 1. Aktive / Passive / Pausierte Mitglieder ---
-    const memberRows = parseCsvText(options.membersCsvText);
+    const memberRows = options.membersCsvText
+        ? parseCsvText(options.membersCsvText)
+        : [];
     for (let i = 0; i < memberRows.length; i += 1) {
         const row = memberRows[i]!;
         const lineNo = i + 2; // Zeile 1 = Header
@@ -709,33 +711,38 @@ export function buildMemberImportSql(
             byTariff[m.tariff] += 1;
         }
 
+        // Bei Archiv-Einträgen schützt CASE WHEN EXISTS(...) zusätzlich vor UNIQUE-Kollisionen
+        // mit bereits zuvor importierten aktiven Mitgliedern (z. B. bei getrenntem --archived-Lauf).
+        const emailSqlExpr =
+            m.status === 'left' && m.email
+                ? `CASE WHEN EXISTS (SELECT 1 FROM "members" WHERE "email" = ${sqlLiteral(m.email)}) THEN NULL ELSE ${sqlLiteral(m.email)} END`
+                : sqlLiteral(m.email);
+
         sqlLines.push(
             `INSERT INTO "members" ("id", "member_number", "status", "first_name", "last_name", "name_tag", "voice_group", "email", "phone", "address", "birthday", "chocolate_wish", "photo_consent", "tariff", "payment_interval", "joined_at", "left_at", "scarf_issued", "folder_issued", "notes", "created_at", "updated_at") VALUES (${[
-                m.id,
-                m.memberNumber,
-                m.status,
-                m.firstName,
-                m.lastName,
-                m.nameTag,
-                m.voiceGroup,
-                m.email,
-                m.phone,
-                m.address,
-                m.birthday,
-                m.chocolateWish,
-                m.photoConsent,
-                m.tariff,
-                m.paymentInterval,
-                m.joinedAt,
-                m.leftAt,
-                false,
-                false,
-                m.notes,
-                nowMs,
-                nowMs,
-            ]
-                .map(sqlLiteral)
-                .join(', ')});`,
+                sqlLiteral(m.id),
+                sqlLiteral(m.memberNumber),
+                sqlLiteral(m.status),
+                sqlLiteral(m.firstName),
+                sqlLiteral(m.lastName),
+                sqlLiteral(m.nameTag),
+                sqlLiteral(m.voiceGroup),
+                emailSqlExpr,
+                sqlLiteral(m.phone),
+                sqlLiteral(m.address),
+                sqlLiteral(m.birthday),
+                sqlLiteral(m.chocolateWish),
+                sqlLiteral(m.photoConsent),
+                sqlLiteral(m.tariff),
+                sqlLiteral(m.paymentInterval),
+                sqlLiteral(m.joinedAt),
+                sqlLiteral(m.leftAt),
+                sqlLiteral(false),
+                sqlLiteral(false),
+                sqlLiteral(m.notes),
+                sqlLiteral(nowMs),
+                sqlLiteral(nowMs),
+            ].join(', ')});`,
         );
 
         if (m.status === 'left') {
@@ -884,14 +891,15 @@ function printUsage(): void {
 CHORisma Leipzig e.V. – Lokaler CSV-Mitgliederimport (Dry-Run & D1-SQL-Generator)
 
 Verwendung:
-  pnpm --filter @chorisma/api db:import-members \\
-    --members /pfad/zu/Mitglieder.csv \\
+  pnpm db:import-members \\
+    [--members /pfad/zu/Mitglieder.csv] \\
     [--archived /pfad/zu/Ausgetretene.csv] \\
     [--skip-email deine.admin@adresse.de] \\
     [--start-number 2] \\
     [--write] [--d1-id <PROD_D1_ID>]
 
 Hinweise:
+  - Mindestens eine Datei (--members und/oder --archived) muss angegeben werden.
   - Ohne --write läuft ein reiner Dry-Run (es werden keine Dateien erzeugt).
   - Mit --write wird die SQL-Datei lokal unter apps/api/.wrangler/import-members.sql
     (im .gitignore, Dateimodus 0600) geschrieben und darf niemals committet werden.
@@ -901,12 +909,16 @@ Hinweise:
 
 function runCli(): void {
     const args = parseCliArgs(process.argv.slice(2));
-    if (!args.membersPath) {
+    if (!args.membersPath && !args.archivedPath) {
         printUsage();
-        throw new Error('Bitte --members <pfad/zur/Mitglieder.csv> angeben.');
+        throw new Error(
+            'Bitte mindestens --members <Mitglieder.csv> oder --archived <Ausgetretene.csv> angeben.',
+        );
     }
 
-    const membersCsvText = fs.readFileSync(args.membersPath, 'utf-8');
+    const membersCsvText = args.membersPath
+        ? fs.readFileSync(args.membersPath, 'utf-8')
+        : undefined;
     const archivedCsvText = args.archivedPath
         ? fs.readFileSync(args.archivedPath, 'utf-8')
         : undefined;
