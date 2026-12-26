@@ -72,8 +72,8 @@ export const CreateMemberSchema = z.object({
 export type CreateMember = z.infer<typeof CreateMemberSchema>;
 
 export const UpdateMemberBoardSchema = z.object({
-    firstName: z.string().min(1).max(80).optional(),
-    lastName: z.string().min(1).max(80).optional(),
+    firstName: z.string().trim().min(1).max(80).optional(),
+    lastName: z.string().trim().min(1).max(80).optional(),
     nameTag: z.string().max(80).nullable().optional(),
     voiceGroup: VoiceGroupSchema.nullable().optional(),
     email: z.string().email().or(z.literal('')).nullable().optional(),

@@ -169,10 +169,11 @@ async function runCli(): Promise<void> {
                 await rl.question('App-URL [https://chorisma-leipzig.app]: ')
             ).trim() || 'https://chorisma-leipzig.app';
         const prodD1Id = (
-            await rl.question(
-                'Production D1 Database ID [2286dbc4-3603-440a-bfce-097b0607ec8f]: ',
-            )
-        ).trim() || '2286dbc4-3603-440a-bfce-097b0607ec8f';
+            await rl.question('Production D1 Database ID (aus Cloudflare / OpenTofu): ')
+        ).trim();
+        if (!prodD1Id) {
+            throw new Error('Production D1 Database ID darf nicht leer sein.');
+        }
 
         const result = await buildBootstrapAdminSql({
             firstName,

@@ -22,7 +22,11 @@ import {
     todayIsoDate,
 } from '../lib/member-helpers.js';
 import { recordAuditEvent } from '../services/audit-service.js';
-import { changeMemberStatus, DomainError } from '../services/member-service.js';
+import {
+    changeMemberStatus,
+    DomainError,
+    updateMemberMasterData,
+} from '../services/member-service.js';
 
 export function createBoardMemberRoutes(
     getDb: (c: { env: AppBindings['Bindings'] }) => AppDb,
@@ -235,48 +239,21 @@ export function createBoardMemberRoutes(
             );
         }
 
-        const [existing] = await db
-            .select({ id: members.id })
-            .from(members)
-            .where(eq(members.id, id))
-            .limit(1);
-
-        if (!existing) {
-            return c.json({ error: 'Mitglied nicht gefunden.' }, 404);
+        try {
+            const result = await updateMemberMasterData(
+                db,
+                c.get('user'),
+                id,
+                parsed.data,
+                c.get('sessionId'),
+            );
+            return c.json({ ok: true, ...result });
+        } catch (err) {
+            if (err instanceof DomainError) {
+                return c.json({ error: err.message }, err.status);
+            }
+            throw err;
         }
-
-        const d = parsed.data;
-        const updates: Partial<typeof members.$inferInsert> = {
-            updatedAt: new Date(),
-        };
-        if (d.firstName !== undefined) updates.firstName = d.firstName.trim();
-        if (d.lastName !== undefined) updates.lastName = d.lastName.trim();
-        if (d.nameTag !== undefined) updates.nameTag = normalizeNullable(d.nameTag);
-        if (d.voiceGroup !== undefined) updates.voiceGroup = d.voiceGroup;
-        if (d.email !== undefined)
-            updates.email = normalizeNullable(d.email)?.toLowerCase() ?? null;
-        if (d.phone !== undefined) updates.phone = normalizeNullable(d.phone);
-        if (d.address !== undefined) updates.address = normalizeNullable(d.address);
-        if (d.birthday !== undefined) updates.birthday = normalizeNullable(d.birthday);
-        if (d.chocolateWish !== undefined)
-            updates.chocolateWish = normalizeNullable(d.chocolateWish);
-        if (d.photoConsent !== undefined) updates.photoConsent = d.photoConsent;
-        if (d.tariff !== undefined) updates.tariff = d.tariff;
-        if (d.paymentInterval !== undefined)
-            updates.paymentInterval = d.paymentInterval;
-        if (d.joinedAt !== undefined) updates.joinedAt = normalizeNullable(d.joinedAt);
-        if (d.leftAt !== undefined) updates.leftAt = normalizeNullable(d.leftAt);
-        if (d.notes !== undefined) updates.notes = normalizeNullable(d.notes);
-
-        await db.update(members).set(updates).where(eq(members.id, id));
-        await recordAuditEvent(db, {
-            actor: c.get('user'),
-            action: 'member.updated',
-            targetType: 'member',
-            targetId: id,
-            summary: `Stammdaten von Mitglied ${id.slice(0, 8)} bearbeitet`,
-        });
-        return c.json({ ok: true });
     });
 
     /**

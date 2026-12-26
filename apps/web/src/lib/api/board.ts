@@ -392,7 +392,12 @@ export async function fetchBoardMemberDetail(
 export async function updateBoardMember(
 	id: string,
 	payload: UpdateMemberBoard,
-): Promise<{ ok: boolean }> {
+): Promise<{
+	ok: boolean;
+	loginEmailUpdated?: boolean;
+	sessionsRevoked?: boolean;
+	invitationsRevoked?: boolean;
+}> {
 	return apiFetch(`/api/board/members/${id}`, {
 		method: 'PATCH',
 		body: JSON.stringify(payload),
