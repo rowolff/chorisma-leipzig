@@ -11,7 +11,7 @@
 - [x] EU-D1 Production-Datenbank `chorisma-db-prod` angelegt (`2286dbc4-3603-440a-bfce-097b0607ec8f`)
 - [x] EU-R2 Bucket `chorisma-attachments-prod` per OpenTofu angelegt (PDF-Anhänge & Profilbilder)
 - [x] Cloudflare Pages Projekt `chorisma-web-prod` + Custom Domain `chorisma-leipzig.app` + Proxied CNAME angelegt
-- [x] Domain `chorisma-leipzig.app` bei Brevo per OpenTofu-DNS-Records (Brevo-Code, DKIM 1/2, SPF `cloudflare + brevo`, DMARC mit `rua=`) authentifiziert
+- [x] Domain `chorisma-leipzig.app` bei Brevo per OpenTofu-DNS-Records (Brevo-Code, DKIM 1/2, DMARC mit `rua=`) authentifiziert; der von Cloudflare Email Routing verwaltete SPF-Record wurde im Cloudflare-DNS um `include:spf.brevo.com` erweitert
 - [x] Brevo Branded Subdomain (`news`, `r.news`, `img.news`) via OpenTofu eingerichtet & Anonymous Email Tracking aktiviert
 - [x] Absender `news@chorisma-leipzig.app` in Brevo angelegt; Cloudflare Email Routing aktiv (`news@chorisma-leipzig.app` → `chorisma2000@gmail.com`)
 - [x] Cloudflare Edge-Security via OpenTofu (`infra/main.tf`) aktiv: WAF Custom Rules (Scanner-Block + Managed Challenge außerhalb europäischer Allowlist ohne RU/BY), Edge Rate Limit (`/api/auth/*`, `/api/invitations/accept`), Bot Fight Mode + AI-Scraper-Block, Zone HSTS
@@ -71,9 +71,13 @@
 
 - [ ] Bestehende aktive & ausgetretene Mitglieder lokal per CLI importieren (ohne PII in Git/CI, ohne automatische Einladungsmails):
   ```bash
+  # 1. Dry-Run (schreibt noch keine Datei):
   pnpm db:import-members --members /pfad/zur/mitglieder.csv --archived /pfad/zur/ausgetretene.csv --skip-email <eigene-admin-email>
+
+  # 2. SQL-Datei lokal (0600 unter apps/api/.wrangler/import-members.sql) erzeugen:
+  pnpm db:import-members --members /pfad/zur/mitglieder.csv --archived /pfad/zur/ausgetretene.csv --skip-email <eigene-admin-email> --write --d1-id 2286dbc4-3603-440a-bfce-097b0607ec8f
   ```
-  Dry-Run prüfen, erzeugte `0600`-SQL-Datei gegen `chorisma-db-prod` ausführen und temporäre Datei danach sofort löschen.
+  Dry-Run prüfen, anschließend den vom CLI ausgegebenen `wrangler d1 execute ... && rm -f ...`-Befehl gegen `chorisma-db-prod` ausführen und die temporäre SQL-Datei sofort löschen.
 - [ ] Vorstand & Chorleitung unter `/board/members` per 1-Klick-Einladung (Rolle **Vereinsleitung**) einladen – Einladungsmails gehen direkt über Brevo raus
 - [ ] Beitragssätze für das aktuelle/kommende Jahr unter `/board/dues` konfigurieren und kommende Donnerstagsproben unter `/board/rehearsals` generieren
 - [ ] Nach kurzem Pilotbetrieb mit Vorstand & Chorleitung die restlichen aktiven Mitglieder einladen

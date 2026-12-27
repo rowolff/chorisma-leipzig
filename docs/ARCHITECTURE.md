@@ -70,7 +70,7 @@ flowchart TB
 
 ### Request- & Authentifizierungsfluss (Same-Origin Service Binding)
 
-Durch das interne Cloudflare **Service Binding** kommuniziert der Browser immer Same-Origin (`/api/*`) über die kanonische Custom Domain (`chorisma-leipzig.app` bzw. `staging.chorisma-leipzig.app`) mit der Web-App – `HttpOnly`, `SameSite=Lax`, `Secure`-Cookies funktionieren dadurch zuverlässig auch auf iOS Safari. Direkte Aufrufe über `*.pages.dev` werden bei Seitenaufrufen per `301` umgeleitet und bei `/api/*`-Requests direkt mit `403` abgewiesen, sodass WAF und Edge Rate Limit nicht über `pages.dev` umgangen werden können; `apps/api` (`workers_dev = false`) exponiert keine eigene öffentliche URL.
+Durch das interne Cloudflare **Service Binding** kommuniziert der Browser immer Same-Origin (`/api/*`) über die kanonische Custom Domain (`chorisma-leipzig.app` bzw. `staging.chorisma-leipzig.app`) mit der Web-App – `HttpOnly`, `SameSite=Lax`, `Secure`-Cookies funktionieren dadurch zuverlässig auch auf iOS Safari. Seitenaufrufe auf `chorisma-web-prod.pages.dev` bzw. `chorisma-web-staging.pages.dev` werden per `301` auf die jeweilige Custom Domain umgeleitet; `/api/*`-Requests auf beliebigen `*.pages.dev`-Hosts (inkl. Preview-Aliases) blockiert der Pages-Proxy (`apps/web/src/routes/api/[...path]/+server.ts`) direkt mit `403`, bevor das Service Binding aufgerufen wird – so lassen sich Zonen-WAF und Edge Rate Limit nicht über `pages.dev` umgehen. `apps/api` (`workers_dev = false`) exponiert keine eigene öffentliche URL.
 
 ```mermaid
 sequenceDiagram
@@ -97,9 +97,9 @@ sequenceDiagram
     Web->>API: Service Binding env.API.fetch()
     API->>Auth: requireAuth + requirePermission("directory:read")
     Auth->>DB: Session + Ban/Left-Prüfung
-    API->>DB: SELECT id, firstName, lastName, nameTag, voiceGroup, avatar
-    DB-->>API: Minimale Datenschutz-Projektion (6 Felder, ohne R2-Keys)
-    API-->>Mitglied: JSON (ohne Adresse, Kontakt, Geburtstag, Finanzen)
+    API->>DB: SELECT id, firstName, lastName, nameTag, voiceGroup, avatarR2Key, avatarUpdatedAt
+    DB-->>API: Rohzeilen (inkl. internem R2-Key für URL-Bildung)
+    API-->>Mitglied: JSON (6 öffentliche Felder inkl. avatarUrl, ohne R2-Keys/PII/Finanzen)
 ```
 
 ---
@@ -164,7 +164,7 @@ flowchart LR
   - **Reproduzierbares Change Management & Supply Chain (CC8):** Git-basiertes IaC (`infra/` mit OpenTofu, EU-R2-Remote-State + Lockfile, `-lockfile=readonly`), Branch Protection auf `main`, Dependabot mit 10 Tagen Minimum Release Age (`cooldown`) + Auto-Merge, `pnpm-lock.yaml` (`--frozen-lockfile`), `pnpm audit --prod --audit-level=high` und 56 automatisierte Vitest-Tests (RBAC, Directory-Datenschutz, QR-Fenster, PII-Scrubbing, Admin-Edit, CSV-Import).
 - **Confidentiality & Privacy (C1 / P1–P8):**
   - **Strikte Umgebungstrennung:** Keine echten Mitgliederdaten in `local`/`staging` oder Git/CI; `seed.ts` bricht bei `APP_ENV === "production"` oder `ALLOW_SEED !== "true"` hart ab; `EMAIL_MODE !== "live"` blockiert externe Mails; lokaler CSV-Import (`pnpm db:import-members`) erzeugt `0600`-SQL-Dateien ausschließlich lokal unter `.wrangler/`.
-  - **Datenminimierung & Auth-geschützte Medien:** `GET /api/directory` selektiert strikt nur 6 Felder (`id`, `firstName`, `lastName`, `nameTag`, `voiceGroup`, `avatarUrl`); PDF-Anhänge und Profilbilder in R2 werden ausschließlich authentifiziert über die API ausgeliefert (`Cache-Control: private, no-store`); clientseitige Avatar-Skalierung (`256×256 px`) entfernt automatisch EXIF-/GPS-Daten.
+  - **Datenminimierung & Auth-geschützte Medien:** `GET /api/directory` liefert strikt nur 6 öffentliche Felder (`id`, `firstName`, `lastName`, `nameTag`, `voiceGroup`, `avatarUrl` – interne R2-Keys werden vor der JSON-Antwort herausgefiltert); PDF-Anhänge (`Cache-Control: private, max-age=300`) und Profilbilder (`Cache-Control: private, no-store`) in R2 werden ausschließlich authentifiziert über die API ausgeliefert; clientseitige Avatar-Skalierung (`256×256 px`) entfernt automatisch EXIF-/GPS-Daten.
   - **EU-Datenlokalisierung, TDDDG & DSGVO:** D1 & R2 mit `jurisdiction = "eu"`, Brevo (EU) mit Branded Subdomain & Anonymous Email Tracking, lokal self-gehostete Fonts, ausschließlich technisch notwendige Cookies (`HttpOnly`-Session-Cookie sowie Cloudflare `__cf_bm` / `cf_clearance` nach § 25 Abs. 2 Nr. 2 TDDDG) + `localStorage`/`sessionStorage`, `/impressum`, `/datenschutz` (Version `2026-12-v5`), `/nutzungsbedingungen`, versionierte Erstbesuchs-Kenntnisnahme inkl. DB-Zeitstempel und PII-bereinigte 30-Tage-Fehlerlogs.
 - **Availability (A1):**
   - Cloudflare Global Edge, automatische D1 Time Travel Snapshots (30 Tage Point-in-Time-Recovery), HTML `Cache-Control: no-cache` und 1× Stale-Chunk-Auto-Reload nach Deploys.
