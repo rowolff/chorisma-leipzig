@@ -231,8 +231,8 @@ resource "cloudflare_ruleset" "waf_custom_rules" {
     },
     {
       ref         = "challenge_non_europe"
-      description = "Managed Challenge für Traffic außerhalb Europas (schützt vor Auslands-Bots; Mitglieder im Urlaub kommen durch)"
-      expression  = "(not ip.src.country in {\"DE\" \"AT\" \"CH\" \"NL\" \"BE\" \"LU\" \"FR\" \"IT\" \"ES\" \"PT\" \"PL\" \"CZ\" \"SK\" \"HU\" \"DK\" \"SE\" \"NO\" \"FI\" \"GB\" \"IE\" \"HR\" \"SI\" \"GR\" \"EE\" \"LV\" \"LT\" \"RO\" \"BG\" \"CY\" \"MT\" \"IS\" \"LI\" \"AD\" \"MC\" \"SM\" \"VA\"} and http.request.uri.path ne \"/api/health\" and http.request.uri.path ne \"/robots.txt\" and http.request.uri.path ne \"/.well-known/security.txt\")"
+      description = "Managed Challenge für Seitenaufrufe außerhalb Europas (schützt vor Auslands-Bots; API/JS-Chunks bleiben für geöffnete Tabs funktionstüchtig)"
+      expression  = "(not ip.src.country in {\"DE\" \"AT\" \"CH\" \"NL\" \"BE\" \"LU\" \"FR\" \"IT\" \"ES\" \"PT\" \"PL\" \"CZ\" \"SK\" \"HU\" \"DK\" \"SE\" \"NO\" \"FI\" \"GB\" \"IE\" \"HR\" \"SI\" \"GR\" \"EE\" \"LV\" \"LT\" \"RO\" \"BG\" \"CY\" \"MT\" \"IS\" \"LI\" \"AD\" \"MC\" \"SM\" \"VA\"} and not starts_with(http.request.uri.path, \"/api/\") and not starts_with(http.request.uri.path, \"/_app/\") and http.request.uri.path ne \"/robots.txt\" and http.request.uri.path ne \"/.well-known/security.txt\")"
       action      = "managed_challenge"
       enabled     = true
     },
@@ -265,23 +265,23 @@ resource "cloudflare_ruleset" "edge_rate_limit" {
 }
 
 resource "cloudflare_bot_management" "zone" {
-  count                 = var.enable_edge_security ? 1 : 0
+  count                 = (var.enable_custom_domains || var.enable_brevo_dns || var.enable_edge_security) ? 1 : 0
   zone_id               = local.app_zone_id
-  fight_mode            = true
-  ai_bots_protection    = "block"
+  fight_mode            = var.enable_edge_security
+  ai_bots_protection    = var.enable_edge_security ? "block" : "disabled"
   is_robots_txt_managed = false
 }
 
 resource "cloudflare_zone_setting" "hsts" {
-  count      = var.enable_edge_security ? 1 : 0
+  count      = (var.enable_custom_domains || var.enable_brevo_dns || var.enable_edge_security) ? 1 : 0
   zone_id    = local.app_zone_id
   setting_id = "security_header"
   value = {
     strict_transport_security = {
-      enabled            = true
-      max_age            = 31536000
-      include_subdomains = true
-      nosniff            = true
+      enabled            = var.enable_edge_security
+      max_age            = var.enable_edge_security ? 31536000 : 0
+      include_subdomains = var.enable_edge_security
+      nosniff            = var.enable_edge_security
       preload            = false
     }
   }

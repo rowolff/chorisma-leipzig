@@ -81,9 +81,11 @@
 				</p>
 				<ul class="list-disc pl-5 space-y-1.5 text-xs sm:text-sm text-[var(--color-ink-muted)]">
 					<li>
-						<strong class="text-[var(--color-ink)]">Kein Tracking &amp; kein Werbe-Cookie:</strong>
-						Es wird ausschließlich ein technisch notwendiges Sitzungs-Cookie für die Anmeldung
-						verwendet (§ 25 Abs. 2 Nr. 2 TDDDG). Schriftarten werden lokal ausgeliefert.
+						<strong class="text-[var(--color-ink)]">Kein Tracking &amp; keine Werbe-Cookies:</strong>
+						Es werden ausschließlich technisch notwendige Cookies für Anmeldung und Bot-Schutz
+						(Sitzungs-Cookie sowie ggf. Cloudflare-Sicherheits-Cookies) und lokaler
+						Browser-Speicher für Hinweise/Updates genutzt (§ 25 Abs. 2 Nr. 2 TDDDG). Schriftarten
+						werden lokal ausgeliefert.
 					</li>
 					<li>
 						<strong class="text-[var(--color-ink)]">Datensparsamkeit:</strong>
