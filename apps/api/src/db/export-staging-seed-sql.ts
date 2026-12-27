@@ -1,4 +1,3 @@
-import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -147,11 +146,8 @@ async function runCli(): Promise<void> {
     }
 
     const seedPassword = resolveSeedPassword(env);
-    // In Staging niemals das öffentliche DEV_INVITE_TOKEN aus dem Repo verwenden
-    const inviteToken =
-        env.APP_ENV === 'staging'
-            ? crypto.randomBytes(24).toString('base64url')
-            : DEV_INVITE_TOKEN;
+    // In Staging keine statische Beispiel-Einladung anlegen (Einladungen über /board/members erstellen)
+    const inviteToken = env.APP_ENV === 'staging' ? null : DEV_INVITE_TOKEN;
 
     const outArg = process.argv[2] ?? '.wrangler/staging-seed.sql';
     const outPath = path.resolve(process.cwd(), outArg);

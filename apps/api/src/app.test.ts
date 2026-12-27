@@ -118,6 +118,26 @@ describe('Seed Guard (AGENTS.md §4.1)', () => {
                 SEED_PASSWORD: DEV_SEED_PASSWORD,
             }),
         ).toThrow(/Demo-Passwort/);
+        // Unicode-NFKC-Äquivalenz (Fullwidth "！" wird von Better Auth zu "!" normalisiert)
+        expect(() =>
+            resolveSeedPassword({
+                APP_ENV: 'staging',
+                SEED_PASSWORD: 'ChorismaDev2026\uFF01',
+            }),
+        ).toThrow(/Demo-Passwort/);
+        // Zeilenumbrüche (CR/LF) in Secrets ablehnen (Web-Inputs entfernen CR/LF)
+        expect(() =>
+            resolveSeedPassword({
+                APP_ENV: 'staging',
+                SEED_PASSWORD: 'Eigenes-Staging-Secret-2026!\n',
+            }),
+        ).toThrow(/Zeilenumbrüche/);
+        expect(() =>
+            resolveSeedPassword({
+                APP_ENV: 'local',
+                SEED_PASSWORD: 'LokalSecret\r\n1234',
+            }),
+        ).toThrow(/Zeilenumbrüche/);
         expect(
             resolveSeedPassword({
                 APP_ENV: 'staging',
@@ -129,12 +149,11 @@ describe('Seed Guard (AGENTS.md §4.1)', () => {
         );
     });
 
-    it('erzeugt gültiges, FK-sicheres Staging-Seed-SQL inkl. benutzerdefiniertem Passwort & Invite-Token', async () => {
+    it('erzeugt gültiges, FK-sicheres Staging-Seed-SQL inkl. benutzerdefiniertem Passwort & ohne statische Dev-Einladung', async () => {
         const customStagingPassword = 'Eigenes-Staging-Secret-2026!';
-        const customInviteToken = 'staging-random-invite-token-xyz-987654321';
         const sql = await generateFantasySeedSql({
             seedPassword: customStagingPassword,
-            inviteToken: customInviteToken,
+            inviteToken: null,
         });
         expect(sql).toContain('admin@example.test');
         expect(sql).toContain('vorstand@example.test');
@@ -142,7 +161,6 @@ describe('Seed Guard (AGENTS.md §4.1)', () => {
         expect(sql).toContain('mitglied@example.test');
         expect(sql).not.toContain('BEGIN TRANSACTION');
         expect(sql).not.toContain(await sha256Hex(DEV_INVITE_TOKEN));
-        expect(sql).toContain(await sha256Hex(customInviteToken));
 
         const freshSqlite = new Database(':memory:');
         freshSqlite.pragma('foreign_keys = ON');
@@ -158,8 +176,14 @@ describe('Seed Guard (AGENTS.md §4.1)', () => {
                 c: number;
             }
         ).c;
+        const invitationCount = (
+            freshSqlite
+                .prepare('SELECT count(*) as c FROM invitations')
+                .get() as { c: number }
+        ).c;
         expect(memberCount).toBe(28);
         expect(userCount).toBe(4);
+        expect(invitationCount).toBe(0);
 
         const freshDb = drizzle(freshSqlite, { schema });
         const freshApp = createApp(freshDb as unknown as AppDb);

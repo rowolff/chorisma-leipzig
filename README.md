@@ -30,7 +30,7 @@ Voraussetzung: Node.js `v26.15.1` (siehe `.nvmrc`) und `pnpm`.
 - `chorleitung@example.test` (Rolle: `board`)
 - `mitglied@example.test` (Rolle: `member`)
 
-*(Hinweis: Auf **Staging** wird das lokale Demo-Passwort vom Seed-Skript hart abgelehnt – dort ist ein eigenes `STAGING_SEED_PASSWORD`-Secret erforderlich und zusätzlich **Cloudflare Access** vorgeschaltet.)*
+*(Hinweis: Auf **Staging** wird das lokale Demo-Passwort vom Seed-Skript hart abgelehnt – dort ist ein eigenes `STAGING_SEED_PASSWORD`-Secret erforderlich, es wird kein statisches Dev-Einladungstoken angelegt und **Cloudflare Access** ist vorgeschaltet. Nach dem erstmaligen Hinterlegen von `STAGING_SEED_PASSWORD` muss der manuelle Workflow **„Seed Staging D1“** einmalig ausgeführt werden, damit bestehende Staging-Passwörter, Sessions und Einladungen vollständig zurückgesetzt und ersetzt werden.)*
 
 ## Qualitätssicherung
 - `pnpm typecheck` – TypeScript- & Svelte-Prüfung über alle Workspaces

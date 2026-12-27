@@ -1,4 +1,3 @@
-import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -42,7 +41,12 @@ export interface SeedGuardEnv {
 
 export interface SeedDatabaseOptions {
     seedPassword?: string;
-    inviteToken?: string;
+    /**
+     * Token für die Beispiel-Einladung (Johanna M-004):
+     * - `undefined` → lokaler Default (`DEV_INVITE_TOKEN`)
+     * - `null` → keine Beispiel-Einladung anlegen (Standard für Staging, damit kein öffentliches Repo-Token existiert)
+     */
+    inviteToken?: string | null;
 }
 
 /**
@@ -71,13 +75,26 @@ export function assertSeedAllowed(env: SeedGuardEnv): void {
  */
 export function resolveSeedPassword(env: SeedGuardEnv): string {
     const customPassword = env.SEED_PASSWORD;
+    if (customPassword && /[\r\n]/.test(customPassword)) {
+        throw new Error(
+            'ABBRUCH: SEED_PASSWORD darf keine Zeilenumbrüche (CR/LF) enthalten.',
+        );
+    }
+
     if (env.APP_ENV === 'staging') {
-        if (!customPassword || customPassword.trim().length < MIN_STAGING_SEED_PASSWORD_LENGTH) {
+        if (
+            !customPassword ||
+            customPassword.trim().length < MIN_STAGING_SEED_PASSWORD_LENGTH
+        ) {
             throw new Error(
                 `ABBRUCH: Für APP_ENV="staging" muss SEED_PASSWORD mit mindestens ${MIN_STAGING_SEED_PASSWORD_LENGTH} Zeichen gesetzt sein (z. B. über GitHub Secret STAGING_SEED_PASSWORD).`,
             );
         }
-        if (customPassword.trim() === DEV_SEED_PASSWORD || customPassword === DEV_SEED_PASSWORD) {
+        const normalizedDev = DEV_SEED_PASSWORD.normalize('NFKC');
+        if (
+            customPassword.normalize('NFKC') === normalizedDev ||
+            customPassword.trim().normalize('NFKC') === normalizedDev
+        ) {
             throw new Error(
                 'ABBRUCH: Für APP_ENV="staging" darf nicht das öffentliche lokale Demo-Passwort aus README.md verwendet werden.',
             );
@@ -755,7 +772,7 @@ export interface SeedResult {
     usersCount: number;
     rehearsalsCount: number;
     demoPassword: string;
-    sampleInviteToken: string;
+    sampleInviteToken: string | null;
 }
 
 export async function seedDatabase(
@@ -764,7 +781,10 @@ export async function seedDatabase(
     options: SeedDatabaseOptions = {},
 ): Promise<SeedResult> {
     const seedPassword = options.seedPassword ?? DEV_SEED_PASSWORD;
-    const inviteToken = options.inviteToken ?? DEV_INVITE_TOKEN;
+    const inviteToken =
+        options.inviteToken === undefined
+            ? DEV_INVITE_TOKEN
+            : options.inviteToken;
     // 1. Bestehende Testdaten in FK-sicherer Reihenfolge leeren
     db.delete(rateLimitBuckets).run();
     db.delete(appErrorLogs).run();
@@ -866,20 +886,22 @@ export async function seedDatabase(
             .run();
     }
 
-    // 4. Beispiel-Einladungslink für ein aktives Mitglied ohne Account (Johanna M-004)
-    const inviteTokenHash = await sha256Hex(inviteToken);
-    db.insert(invitations)
-        .values({
-            id: deterministicUuid(900),
-            tokenHash: inviteTokenHash,
-            email: 'johanna.silberklang@example.test',
-            memberId: deterministicUuid(4),
-            role: 'member',
-            invitedByUserId: adminUserId,
-            expiresAt: new Date(now.getTime() + 1000 * 60 * 60 * 24 * 14),
-            createdAt: now,
-        })
-        .run();
+    // 4. Beispiel-Einladungslink für ein aktives Mitglied ohne Account (Johanna M-004, lokal only)
+    if (inviteToken !== null) {
+        const inviteTokenHash = await sha256Hex(inviteToken);
+        db.insert(invitations)
+            .values({
+                id: deterministicUuid(900),
+                tokenHash: inviteTokenHash,
+                email: 'johanna.silberklang@example.test',
+                memberId: deterministicUuid(4),
+                role: 'member',
+                invitedByUserId: adminUserId,
+                expiresAt: new Date(now.getTime() + 1000 * 60 * 60 * 24 * 14),
+                createdAt: now,
+            })
+            .run();
+    }
 
     // 5. Beispiel-Donnerstagsproben (4 vergangen, 4 kommend) + Anwesenheiten
     const thursdays = buildThursdaySchedule(now);
@@ -1249,10 +1271,7 @@ export async function seedDatabase(
             seedPassword === DEV_SEED_PASSWORD
                 ? DEV_SEED_PASSWORD
                 : '(benutzerdefiniertes SEED_PASSWORD)',
-        sampleInviteToken:
-            inviteToken === DEV_INVITE_TOKEN
-                ? DEV_INVITE_TOKEN
-                : '(zufällig generiert)',
+        sampleInviteToken: inviteToken,
     };
 }
 
@@ -1312,10 +1331,8 @@ async function runCli(): Promise<void> {
     };
     assertSeedAllowed(env);
     const seedPassword = resolveSeedPassword(env);
-    const inviteToken =
-        env.APP_ENV === 'staging'
-            ? crypto.randomBytes(24).toString('base64url')
-            : DEV_INVITE_TOKEN;
+    // In Staging keine statische Beispiel-Einladung anlegen (Einladungen über /board/members erzeugen)
+    const inviteToken = env.APP_ENV === 'staging' ? null : DEV_INVITE_TOKEN;
 
     const sqlitePath = findLocalD1SqlitePath();
     const sqlite = new Database(sqlitePath);
@@ -1337,7 +1354,11 @@ async function runCli(): Promise<void> {
         console.log('    - vorstand@example.test     (board / Vereinsleitung)');
         console.log('    - chorleitung@example.test  (board / Vereinsleitung)');
         console.log('    - mitglied@example.test     (member)');
-        console.log(`  Test-Invite  : /invite?token=${result.sampleInviteToken}`);
+        if (result.sampleInviteToken) {
+            console.log(`  Test-Invite  : /invite?token=${result.sampleInviteToken}`);
+        } else {
+            console.log('  Test-Invite  : deaktiviert (neue Einladungen unter /board/members erstellen)');
+        }
     } finally {
         sqlite.close();
     }

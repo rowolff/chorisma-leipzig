@@ -183,7 +183,7 @@ flowchart LR
 5. **Security Audit Log (`audit_logs`) (CC7.2 / CC6.2) – ✅ umgesetzt:** Append-only Protokollierung privilegierter Aktionen unter `/board/audit`.
 6. **Passwort-Ändern & Supply-Chain-Härtung (CC6.1 / CC8.1) – ✅ umgesetzt:** `/me` Passwortwechsel, Dependabot mit 10 Tagen Release-Age-Cooldown & Auto-Merge, `pnpm audit --prod --audit-level=high` in CI.
 7. **Cloudflare Edge Security & App-Härtung (CC6.6 / A1.2) – ✅ umgesetzt:** WAF Custom Rules, Edge Rate Limit, Bot Fight Mode + AI-Scraper-Block, Zone HSTS, `*.pages.dev`-API-Block (`403`), `robots.txt`, `/.well-known/security.txt`.
-8. **CI/CD-, Staging- & Account-Governance (CC6.2 / CC6.3 / CC8.1) – ✅ Kernmaßnahmen umgesetzt:** GitHub Branch Protection auf `main`, 2FA in Cloudflare & GitHub, **Cloudflare Access (Zero Trust One-Time PIN)** vor `staging.chorisma-leipzig.app` sowie erzwungenes separates `STAGING_SEED_PASSWORD` + zufälliges Staging-Invite-Token im Seed-Export.
+8. **CI/CD-, Staging- & Account-Governance (CC6.2 / CC6.3 / CC8.1) – ✅ Kernmaßnahmen umgesetzt:** GitHub Branch Protection auf `main`, 2FA in Cloudflare & GitHub, **Cloudflare Access (Zero Trust One-Time PIN)** vor `staging.chorisma-leipzig.app` sowie erzwungenes separates `STAGING_SEED_PASSWORD` (ohne statisches Dev-Invite-Token) im Seed-Export.
 
 #### P2 – Optionale betriebliche Reife (Backlog)
 9. **Erweiterte Governance (bei Team-Wachstum):** GitHub Environment Protection (`production` mit Required Reviewer), getrennte Cloudflare API Tokens für Staging vs. Production, optional TOTP-2FA für `board`/`admin`.
