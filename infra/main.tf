@@ -231,8 +231,8 @@ resource "cloudflare_ruleset" "waf_custom_rules" {
     },
     {
       ref         = "challenge_non_europe"
-      description = "Managed Challenge für Seitenaufrufe außerhalb Europas (schützt vor Auslands-Bots; API/JS-Chunks bleiben für geöffnete Tabs funktionstüchtig)"
-      expression  = "(not ip.src.country in {\"DE\" \"AT\" \"CH\" \"NL\" \"BE\" \"LU\" \"FR\" \"IT\" \"ES\" \"PT\" \"PL\" \"CZ\" \"SK\" \"HU\" \"DK\" \"SE\" \"NO\" \"FI\" \"GB\" \"IE\" \"HR\" \"SI\" \"GR\" \"EE\" \"LV\" \"LT\" \"RO\" \"BG\" \"CY\" \"MT\" \"IS\" \"LI\" \"AD\" \"MC\" \"SM\" \"VA\"} and not starts_with(http.request.uri.path, \"/api/\") and not starts_with(http.request.uri.path, \"/_app/\") and http.request.uri.path ne \"/robots.txt\" and http.request.uri.path ne \"/.well-known/security.txt\")"
+      description = "Managed Challenge für Seitenaufrufe außerhalb der europäischen Allowlist (bewusst ohne RU/BY; API, JS-Chunks und PWA-Assets bleiben ungestört)"
+      expression  = "(not ip.src.country in {\"DE\" \"AT\" \"CH\" \"NL\" \"BE\" \"LU\" \"FR\" \"IT\" \"ES\" \"PT\" \"PL\" \"CZ\" \"SK\" \"HU\" \"DK\" \"SE\" \"NO\" \"FI\" \"GB\" \"IE\" \"HR\" \"SI\" \"GR\" \"EE\" \"LV\" \"LT\" \"RO\" \"BG\" \"CY\" \"MT\" \"IS\" \"LI\" \"AD\" \"MC\" \"SM\" \"VA\" \"AL\" \"BA\" \"MD\" \"ME\" \"MK\" \"RS\" \"UA\"} and not starts_with(http.request.uri.path, \"/api/\") and not starts_with(http.request.uri.path, \"/_app/\") and not http.request.uri.path in {\"/robots.txt\" \"/.well-known/security.txt\" \"/manifest.webmanifest\" \"/icon.svg\" \"/favicon.ico\"})"
       action      = "managed_challenge"
       enabled     = true
     },
