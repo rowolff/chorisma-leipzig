@@ -56,9 +56,13 @@ export const handle: Handle = async ({ event, resolve }) => {
 		);
 	}
 
-	// CSP für HTML-Seiten (API-Proxy-Antworten behalten ihre eigenen API-Header)
+	// CSP & frisches HTML für Seiten (API-Proxy-Antworten behalten ihre eigenen API-Header)
 	if (!event.url.pathname.startsWith('/api/')) {
 		headers.set('Content-Security-Policy', CONTENT_SECURITY_POLICY);
+		const contentType = headers.get('content-type') ?? '';
+		if (contentType.includes('text/html') && !headers.has('cache-control')) {
+			headers.set('Cache-Control', 'no-cache');
+		}
 	}
 
 	return new Response(response.body, {

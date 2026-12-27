@@ -44,3 +44,9 @@ variable "brevo_verification_code" {
   default     = "brevo-code:30d25cfdc1daf61bb20270e261fe710c"
   description = "Brevo Domain-Verifizierungs-TXT-Wert für chorisma-leipzig.app"
 }
+
+variable "enable_edge_security" {
+  type        = bool
+  default     = true
+  description = "Aktiviert Cloudflare-Edge-Schutz (WAF Custom Rules, Auth-Rate-Limit, Bot Fight Mode, AI-Scraper-Block, HSTS)"
+}
