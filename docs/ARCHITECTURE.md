@@ -2,6 +2,8 @@
 
 Dieses Dokument beschreibt die System- und Infrastruktur-Architektur der **CHORisma Leipzig e.V.** Mitglieder- und Vereins-App, vergleicht sie mit **Domain-Driven Design (DDD)** und bewertet den aktuellen Sicherheitsstand anhand der **SOC 2 Trust Services Criteria**.
 
+*(Stand: Production live unter `https://chorisma-leipzig.app`, Phasen 1, 2 & 2.5 inkl. Cloudflare Edge-Security, Admin-Stammdaten-Sync und lokalem CSV-Import-CLI umgesetzt.)*
+
 ---
 
 ## 1. System- & Infrastruktur-Architektur
@@ -16,44 +18,49 @@ flowchart TB
     end
 
     subgraph Cloudflare["Cloudflare Edge (EU-Datenlokalisierung)"]
+        EdgeSec["Cloudflare Edge Security (WAF Custom Rules, Edge Rate Limit, Bot Fight Mode, AI Block, HSTS)"]
+
         subgraph Pages["Cloudflare Pages: apps/web (SvelteKit 5)"]
-            UI["Svelte 5 UI & Self-Hosted Fonts"]
-            Proxy["Same-Origin Proxy /api/* (+server.ts)"]
+            UI["Svelte 5 UI, Self-Hosted Fonts, Stale-Chunk-Recovery"]
+            Proxy["Same-Origin Proxy /api/* (blockt pages.dev mit 403)"]
         end
 
         subgraph Worker["Cloudflare Worker: apps/api (workers_dev = false)"]
             Hono["Hono Router & RBAC Middleware"]
             Auth["Better Auth (Invite-Only, HttpOnly Cookie + Bearer)"]
-            Domain["Fach-Routen & PII-Scrubber"]
+            Services["Domain Services (news, member, avatar, audit) & PII-Scrubber"]
         end
 
         D1[("Cloudflare D1 (SQLite, jurisdiction = eu)")]
-        R2Att[("Cloudflare R2 Attachments (Phase 2, eu)")]
+        R2Att[("Cloudflare R2 Attachments & Avatars (eu)")]
         Obs["Workers Observability (PII-freie Logs)"]
+        EmailRouting["Cloudflare Email Routing (news@ -> chorisma2000@gmail.com)"]
     end
 
     subgraph External["Externe Dienste (nur Production)"]
-        Brevo["Brevo HTTP API (Phase 2 / EMAIL_MODE = live)"]
+        Brevo["Brevo HTTP API EU (EMAIL_MODE = live, Branded Subdomain, Anonymous Tracking)"]
     end
 
     subgraph CICD["GitHub Actions & IaC"]
-        GH["GitHub Workflows (CI, Infra, Deploy, Seed, Destroy)"]
+        GH["GitHub Workflows (CI, Infra, Deploy Staging/Prod, Seed, Dependabot Auto-Merge)"]
         Tofu["OpenTofu (Cloudflare Provider v5)"]
         R2State[("Cloudflare R2 Remote State (chorisma-tfstate, eu)")]
     end
 
-    Browser -->|"HTTPS (Same-Origin)"| UI
-    Browser -->|"HTTPS /api/* (HttpOnly Cookie)"| Proxy
+    Browser -->|"HTTPS (Custom Domain)"| EdgeSec
+    EdgeSec -->|"Pages Routing"| UI
+    EdgeSec -->|"HTTPS /api/* (HttpOnly Cookie)"| Proxy
     Proxy -->|"Internes Service Binding (API)"| Hono
     MobileFuture -.->|"HTTPS + Bearer Token (Phase 5)"| Hono
 
     Hono --> Auth
-    Hono --> Domain
+    Hono --> Services
     Auth -->|"Worker Binding (env.DB)"| D1
-    Domain -->|"Worker Binding (env.DB)"| D1
-    Domain -.->|"Worker Binding (Phase 2)"| R2Att
-    Domain --> Obs
-    Domain -.->|"HTTPS REST (nur EMAIL_MODE = live)"| Brevo
+    Services -->|"Worker Binding (env.DB)"| D1
+    Services -->|"Worker Binding (env.ATTACHMENTS)"| R2Att
+    Services --> Obs
+    Services -->|"HTTPS REST async via waitUntil"| Brevo
+    Brevo -.->|"Antworten an Reply-To"| EmailRouting
 
     GH --> Tofu
     Tofu -->|"S3 Backend + Lockfile"| R2State
@@ -63,19 +70,21 @@ flowchart TB
 
 ### Request- & Authentifizierungsfluss (Same-Origin Service Binding)
 
-Durch das interne Cloudflare **Service Binding** kommuniziert der Browser immer Same-Origin (`/api/*`) mit der Web-App – `HttpOnly`, `SameSite=Lax`, `Secure`-Cookies funktionieren dadurch zuverlässig auch auf iOS Safari und `*.pages.dev`, während `apps/api` (`workers_dev = false`) keine eigene öffentliche URL exponiert.
+Durch das interne Cloudflare **Service Binding** kommuniziert der Browser immer Same-Origin (`/api/*`) über die kanonische Custom Domain (`chorisma-leipzig.app` bzw. `staging.chorisma-leipzig.app`) mit der Web-App – `HttpOnly`, `SameSite=Lax`, `Secure`-Cookies funktionieren dadurch zuverlässig auch auf iOS Safari. Seitenaufrufe auf `chorisma-web-prod.pages.dev` bzw. `chorisma-web-staging.pages.dev` werden per `301` auf die jeweilige Custom Domain umgeleitet; `/api/*`-Requests auf beliebigen `*.pages.dev`-Hosts (inkl. Preview-Aliases) blockiert der Pages-Proxy (`apps/web/src/routes/api/[...path]/+server.ts`) direkt mit `403`, bevor das Service Binding aufgerufen wird – so lassen sich Zonen-WAF und Edge Rate Limit nicht über `pages.dev` umgehen. `apps/api` (`workers_dev = false`) exponiert keine eigene öffentliche URL.
 
 ```mermaid
 sequenceDiagram
     actor Mitglied as Mitglied (Browser / PWA)
+    participant Edge as Cloudflare Edge (WAF / Rate Limit)
     participant Web as Cloudflare Pages (apps/web)
     participant API as Hono Worker (apps/api)
     participant Auth as Better Auth & RBAC
     participant DB as Cloudflare D1 (EU)
 
-    Mitglied->>Web: POST /api/auth/sign-in/email
-    Web->>API: Service Binding env.API.fetch()
-    API->>Auth: scrypt-Hash gegen account.password prüfen
+    Mitglied->>Edge: POST /api/auth/sign-in/email
+    Edge->>Web: Rate Limit OK (max 20 req / 10s)
+    Web->>API: Host-Check (kein pages.dev) -> Service Binding env.API.fetch()
+    API->>Auth: D1 Rate Limit + scrypt-Hash gegen account.password prüfen
     Auth->>DB: SELECT user, account, members.status
     DB-->>Auth: Aktiv & nicht gesperrt (status != left)
     Auth->>DB: INSERT session
@@ -83,13 +92,14 @@ sequenceDiagram
     API-->>Web: HTTP 200
     Web-->>Mitglied: HTTP 200 + Session-Cookie
 
-    Mitglied->>Web: GET /api/directory (mit Cookie)
+    Mitglied->>Edge: GET /api/directory (mit Cookie)
+    Edge->>Web: Weiterleitung (API-Pfade von Managed Challenge ausgenommen)
     Web->>API: Service Binding env.API.fetch()
     API->>Auth: requireAuth + requirePermission("directory:read")
     Auth->>DB: Session + Ban/Left-Prüfung
-    API->>DB: SELECT id, firstName, lastName, nameTag, voiceGroup
-    DB-->>API: Minimale Datenschutz-Projektion (5 Felder)
-    API-->>Mitglied: JSON (ohne PII / Finanzen)
+    API->>DB: SELECT id, firstName, lastName, nameTag, voiceGroup, avatarR2Key, avatarUpdatedAt
+    DB-->>API: Rohzeilen (inkl. internem R2-Key für URL-Bildung)
+    API-->>Mitglied: JSON (6 öffentliche Felder inkl. avatarUrl, ohne R2-Keys/PII/Finanzen)
 ```
 
 ---
@@ -98,19 +108,19 @@ sequenceDiagram
 
 ### Bounded Contexts im Projekt
 
-Fachlich lässt sich die Vereinsdomäne von **CHORisma Leipzig e.V.** klar in sechs Bounded Contexts gliedern, die aktuell als **Modularer Monolith** (ein API-Worker, getrennte Route-Module, geteilte Verträge in `packages/shared`) umgesetzt sind:
+Fachlich gliedert sich die Vereinsdomäne von **CHORisma Leipzig e.V.** in sechs Bounded Contexts, die als **Modularer Monolith** (ein API-Worker, getrennte Route-Module, dedizierte Domain Services unter `apps/api/src/services/`, geteilte Verträge in `packages/shared`) umgesetzt sind:
 
 ```mermaid
 flowchart LR
-    Shared["packages/shared (Ubiquitous Language: Zod Schemas, Labels, Permissions, Formatierer)"]
+    Shared["packages/shared (Ubiquitous Language: Zod Schemas, Labels, Permissions, Legal, Formatierer)"]
 
     subgraph Core["Kern-Kontexte (apps/api)"]
-        IAM["Identity & Access (Better Auth, Invitations, RBAC, Ban/Left-Sperre)"]
-        Members["Membership & Trials (Stammdaten, Status-Historie, Schnupperer, Promote)"]
+        IAM["Identity & Access (Better Auth, Invitations, RBAC, Ban/Left-Sperre, E-Mail-Sync)"]
+        Members["Membership & Trials (Stammdaten, Avatare, Status-Historie, Schnupperer, Promote, CSV-Import-CLI)"]
         Rehearsals["Rehearsal & Attendance (Donnerstagsproben, RSVP, QR-Check-in, Fehlzeiten-Radar)"]
         Dues["Finance & Dues (Tarife, Cent-Beträge, Raten, Stichtage, Jahreswechsel)"]
-        Community["Community (Geburtstage; künftig Newsfeed, Probenlager, Konzertkarten)"]
-        Compliance["Compliance & Telemetry (Datenschutz-Version, PII-Scrubber, 30-Tage-Fehlerlogs)"]
+        Community["Community (Newsfeed, PDF-Anhänge, Kommentare & Moderation, Geburtstage; künftig Lager & Karten)"]
+        Compliance["Compliance & Telemetry (Audit-Log, Datenschutz v5, Forenregeln, PII-Scrubber, 30-Tage-Fehlerlogs)"]
     end
 
     Shared --> IAM
@@ -121,21 +131,21 @@ flowchart LR
     Shared --> Compliance
 
     Members -.->|"Promote legt Beitragsjahr & Invite an"| Dues
-    Members -.->|"Promote erstellt Einladung"| IAM
-    Members -.->|"Austritt (left) sperrt Account & Sessions"| IAM
+    Members -.->|"Promote / E-Mail-Wechsel / Austritt steuern Account & Sessions"| IAM
     Rehearsals -.->|"Zählt 1.-4. Probe für Schnupperer"| Members
+    Community -.->|"Publish / Moderation protokolliert Events"| Compliance
 ```
 
 ### Ehrliche Einordnung: Was entspricht DDD, was ist bewusst pragmatisch?
 
-| DDD-Konzept | Aktueller Stand im Repo | Bewertung & Empfehlung |
+| DDD-Konzept | Aktueller Stand im Repo | Bewertung & Einordnung |
 |---|---|---|
-| **Ubiquitous Language** | Sehr gut: Domänenbegriffe wie `trial`, `promote`, `rehearsal`, `rsvpStatus`, `duesAssessments`, `duesPayments`, `birthdayGifts` ziehen sich konsistent durch DB, Shared-Schemas, API und UI (`labels.ts` übersetzt zentral ins Deutsche). | **Stark.** Einzige kleine Abweichung: URL `/directory` vs. UI-Name „Mitglieder“ (bewusst beibehalten für stabile API-Pfade). |
-| **Bounded Contexts (Strategisches DDD)** | Klare fachliche Aufteilung auf Modul-Ebene (`routes/board-trials.ts`, `board-rehearsals.ts`, `board-dues.ts`, `board-absences.ts`, `board-birthdays.ts`, `telemetry.ts`), jedoch gemeinsame SQLite-DB & geteilte Tabellen (`members` als zentraler Anker). | **Optimal für ~100 Mitglieder.** Ein Modularer Monolith vermeidet die Komplexität verteilter Microservices und hält klare fachliche Grenzen. |
-| **Aggregates & Invarianten** | Fachliche Invarianten werden serverseitig erzwungen (z. B. `member_number` `M-XXX`, QR-Zeitfenster, 5-Felder-Projektion in `/api/directory`, `ALLOW_SEED`-Guard, sofortige Sperre bei `left`). | **Verbesserungspotenzial:** Mehrschrittige Übergänge (`promote`, `status = 'left'`, `invitations/accept`) laufen aktuell als einzelne sequenzielle D1-Queries statt atomar über `db.batch(...)`. |
-| **Domain Services vs. Application Layer** | Reine Fachlogik liegt teils sauber entkoppelt (`packages/shared/src/dues.ts`, `permissions.ts`, `lib/member-helpers.ts`, `lib/pii-scrub.ts`), ein Teil der Orchestrierung steckt aber direkt in Hono-Route-Handlern. | **Für Phase 1 völlig okay**, ab Phase 2–4 lohnt eine dünne Service-Schicht (`apps/api/src/services/`), um Orchestrierung (z. B. `promoteTrial`, `publishNewsPost`) unabhängig von HTTP-Handlern wiederzuverwenden und atomar zu kapseln. |
-| **Value Objects & Entities** | Anämisches Datenmodell (Drizzle-Row-Objekte + Zod-Validierung an den Grenzen), Geld konsequent als Integer in Cent, Kalendertage als `YYYY-MM-DD`. | **Pragmatisch & idiomatisch für TypeScript/SQLite.** Klassische OOP-Entity-Klassen wären hier Over-Engineering; höchstens kleine Branded Types (`Cents`, `IsoDate`) könnten Tippfehler noch weiter reduzieren. |
-| **Domain Events** | Implizit synchron (z. B. `status = 'left'` sperrt `user` direkt im selben Handler). | **Passend für Phase 1.** Ab Phase 2 (asynchroner Newsfeed-E-Mail-Versand an ~100 Mitglieder via Brevo) bietet sich ein expliziter asynchroner Mechanismus (z. B. `ctx.waitUntil` / Cloudflare Queues / Outbox-Tabelle) an. |
+| **Ubiquitous Language** | Sehr gut: Domänenbegriffe wie `trial`, `promote`, `rehearsal`, `rsvpStatus`, `duesAssessments`, `duesPayments`, `birthdayGifts`, `newsPosts`, `newsComments` ziehen sich konsistent durch DB, Shared-Schemas, API und UI (`labels.ts` übersetzt zentral ins Deutsche). | **Stark.** Bewusste Ausnahme: URL `/directory` vs. UI-Name „Mitglieder“ für stabile API-Pfade. |
+| **Bounded Contexts (Strategisches DDD)** | Klare fachliche Aufteilung auf Modul-Ebene (`routes/board-*.ts`, `routes/news.ts`, `routes/directory.ts`, `routes/telemetry.ts`) mit gemeinsamer EU-SQLite-DB (`members` als zentraler Anker). | **Optimal für ~100 Mitglieder.** Ein Modularer Monolith vermeidet verteilte Komplexität und hält klare fachliche Grenzen. |
+| **Aggregates & Invarianten** | Mehrschrittige fachliche Übergänge (`invitations/accept`, `trials/:id/promote`, `members/:id/status`, `updateMemberMasterData` inkl. Admin-E-Mail-Wechsel & Session-/Token-/Invite-Widerruf) laufen atomar über `runAtomicBatch` (`apps/api/src/db/atomic.ts` → natives D1 `db.batch(...)`). | **Umgesetzt.** Invarianten wie `M-XXX`, QR-Zeitfenster, `ALLOW_SEED`-Guard und minimale `/api/directory`-Projektion werden durchgängig serverseitig erzwungen. |
+| **Domain Services vs. Application Layer** | Zentrale Orchestrierung ist in `apps/api/src/services/` gekapselt (`news-service.ts`, `member-service.ts`, `avatar-service.ts`, `audit-service.ts`), reine Berechnungen liegen in `packages/shared/`. | **Sauber entkoppelt.** HTTP-Handler bleiben dünn und delegieren Fachlogik sowie Audit-Logging an Services. |
+| **Value Objects & Entities** | Anämisches Datenmodell (Drizzle-Rows + Zod-Validierung an allen Grenzen), Geldbeträge als Integer in Cent, Kalendertage als `YYYY-MM-DD`. | **Pragmatisch & idiomatisch für TypeScript/SQLite.** Vermeidet OOP-Over-Engineering. |
+| **Domain Events & Asynchronität** | Newsfeed-E-Mail-Versand läuft asynchron über `executionCtx.waitUntil` (Brevo HTTP-API, Einzelversand ohne BCC); privilegierte Aktionen schreiben synchron in das append-only `audit_logs`. | **Passend für ~100 Mitglieder.** Keine zusätzliche Queue-Infrastruktur nötig. |
 
 ---
 
@@ -143,50 +153,38 @@ flowchart LR
 
 *(Ziel: Keine formale Zertifizierung, sondern Best-Practice-Härtung nach den fünf SOC-2-Säulen **Security, Availability, Processing Integrity, Confidentiality, Privacy**.)*
 
-### Was wir bereits stark umgesetzt haben
+### Was bereits stark umgesetzt ist
 
 - **Security (CC6 / CC7 / CC8):**
-  - **Zero-Trust / Capability-Isolation:** Cloudflare D1 hat keinen öffentlichen TCP-Port; nur der jeweilige API-Worker hat das `env.DB`-Binding (`apps/web` hat keinen DB-Zugriff). `workers_dev = false` schottet den API-Worker ab.
-  - **Invite-Only Authentifizierung:** Öffentliche Registrierung ist doppelt gesperrt (`disableSignUp: true` + `403`-Route). Passwörter sind mit `scrypt` + zufälligem Salt gehasht; Einmal-Einladungs-Tokens liegen ausschließlich SHA-256-gehasht in der DB.
-  - **Serverseitige RBAC & sofortige Sperre:** Jede geschützte Route prüft Session, Rolle/Permission, `banned` und `member.status !== 'left'`. Bei Austritt werden aktive Sessions sofort gelöscht.
-  - **SQL-Injection- & Redirect-Schutz:** Durchgehend Drizzle Prepared Statements, Zod-Input-Validierung an allen Grenzen, Open-Redirect-Schutz auf `/login?redirect=...`.
-  - **Reproduzierbares Change Management (CC8):** Git-basiertes IaC (`infra/` mit OpenTofu, EU-R2-Remote-State + Lockfile, `-lockfile=readonly`), `pnpm-lock.yaml` (`--frozen-lockfile`), automatisierte CI-Tests (25 Vitest-Tests inkl. RBAC, Directory-Datenschutz, QR-Fenster, PII-Scrubbing).
+  - **Edge- & Perimeter-Härtung (OpenTofu in `infra/main.tf`):** WAF Custom Rules blocken typische Exploit-Scanner-Pfade (`/wp-*`, `.php`, `/.env`, `/.git`, `/xmlrpc`, `/phpmyadmin`, `/cgi-bin`, `/actuator`) direkt am Edge und stellen Seitenaufrufen außerhalb der europäischen Allowlist (bewusst ohne `RU`/`BY`, mit Ausnahme von `/api/`, `/_app/` und PWA-Assets) eine Managed Challenge. Ergänzt durch Edge Rate Limiting (max. 20 Req / 10 s je IP auf `/api/auth/*` & `/api/invitations/accept`), Bot Fight Mode + AI-Scraper-Block, Zone HSTS sowie `403`-Sperre für direkte `/api/*`-Aufrufe über `*.pages.dev`.
+  - **Zero-Trust / Capability-Isolation:** Cloudflare D1 hat keinen öffentlichen TCP-Port; nur der jeweilige API-Worker hat `env.DB` und `env.ATTACHMENTS` (`apps/web` hat keinen DB-/R2-Zugriff). `workers_dev = false` schottet den API-Worker ab.
+  - **Invite-Only Authentifizierung:** Öffentliche Registrierung ist doppelt gesperrt (`disableSignUp: true` + `403`-Route). Passwörter sind mit `scrypt` gehasht; Einmal-Einladungs-Tokens liegen ausschließlich SHA-256-gehasht in der DB. Passwort-Änderung unter `/me` unterstützt optionalen Widerruf anderer Sitzungen.
+  - **Serverseitige RBAC & sofortige Sperre:** Jede geschützte Route prüft Session, Rolle/Permission (`member`, `board`, `admin`), `banned` und `member.status !== 'left'`. Bei Austritt oder Admin-E-Mail-Änderung werden aktive Sessions (und bei E-Mail-Wechsel auch offene Reset-Tokens & Einladungen) atomar widerrufen.
+  - **SQL-Injection-, XSS- & Redirect-Schutz:** Durchgehend Drizzle Prepared Statements, Zod-Validierung, escape-first Markdown-Rendering (Web & E-Mail), Magic-Byte-Prüfung für PDFs (`%PDF-`) und Avatare (`WebP`/`JPEG`/`PNG`), Open-Redirect-Schutz auf `/login?redirect=...`, `robots.txt` und `/.well-known/security.txt`.
+  - **Reproduzierbares Change Management & Supply Chain (CC8):** Git-basiertes IaC (`infra/` mit OpenTofu, EU-R2-Remote-State + Lockfile, `-lockfile=readonly`), Branch Protection auf `main`, Dependabot mit 10 Tagen Minimum Release Age (`cooldown`) + Auto-Merge, `pnpm-lock.yaml` (`--frozen-lockfile`), `pnpm audit --prod --audit-level=high` und 56 automatisierte Vitest-Tests (RBAC, Directory-Datenschutz, QR-Fenster, PII-Scrubbing, Admin-Edit, CSV-Import).
 - **Confidentiality & Privacy (C1 / P1–P8):**
-  - **Strikte Umgebungstrennung:** Keine echten Mitgliederdaten in `local`/`staging`; `seed.ts` bricht bei `APP_ENV === "production"` oder `ALLOW_SEED !== "true"` hart ab; `EMAIL_MODE !== "live"` blockiert externe Mails.
-  - **Datenminimierung:** `GET /api/directory` selektiert strikt nur 5 Felder; `app_error_logs` speichert keine IP-Adressen/User-IDs, entfernt Query-Tokens (`?token=...`) und löscht Einträge nach 30 Tagen automatisch.
-  - **EU-Datenlokalisierung & Null-Tracking:** D1 & R2 mit `jurisdiction = "eu"`, lokal self-gehostete Fonts (keine Google-Fonts-Requests), `/impressum` & `/datenschutz`, versionierte Erstbesuchs-Kenntnisnahme inkl. DB-Zeitstempel.
+  - **Strikte Umgebungstrennung:** Keine echten Mitgliederdaten in `local`/`staging` oder Git/CI; `seed.ts` bricht bei `APP_ENV === "production"` oder `ALLOW_SEED !== "true"` hart ab; `EMAIL_MODE !== "live"` blockiert externe Mails; lokaler CSV-Import (`pnpm db:import-members`) erzeugt `0600`-SQL-Dateien ausschließlich lokal unter `.wrangler/`.
+  - **Datenminimierung & Auth-geschützte Medien:** `GET /api/directory` liefert strikt nur 6 öffentliche Felder (`id`, `firstName`, `lastName`, `nameTag`, `voiceGroup`, `avatarUrl` – interne R2-Keys werden vor der JSON-Antwort herausgefiltert); PDF-Anhänge (`Cache-Control: private, max-age=300`) und Profilbilder (`Cache-Control: private, no-store`) in R2 werden ausschließlich authentifiziert über die API ausgeliefert; clientseitige Avatar-Skalierung (`256×256 px`) entfernt automatisch EXIF-/GPS-Daten.
+  - **EU-Datenlokalisierung, TDDDG & DSGVO:** D1 & R2 mit `jurisdiction = "eu"`, Brevo (EU) mit Branded Subdomain & Anonymous Email Tracking, lokal self-gehostete Fonts, ausschließlich technisch notwendige Cookies (`HttpOnly`-Session-Cookie sowie Cloudflare `__cf_bm` / `cf_clearance` nach § 25 Abs. 2 Nr. 2 TDDDG) + `localStorage`/`sessionStorage`, `/impressum`, `/datenschutz` (Version `2026-12-v5`), `/nutzungsbedingungen`, versionierte Erstbesuchs-Kenntnisnahme inkl. DB-Zeitstempel und PII-bereinigte 30-Tage-Fehlerlogs.
 - **Availability (A1):**
-  - Cloudflare Global Edge + automatische D1 Time Travel Snapshots (30 Tage Point-in-Time-Recovery).
+  - Cloudflare Global Edge, automatische D1 Time Travel Snapshots (30 Tage Point-in-Time-Recovery), HTML `Cache-Control: no-cache` und 1× Stale-Chunk-Auto-Reload nach Deploys.
 
 ---
 
-### Identifizierte Sicherheitslücken (SOC 2 Gap-Analyse & Prioritäten)
+### Umsetzungsstand der SOC 2 Gap-Analyse
 
-#### P0 – Schnelle, sehr wirkungsvolle Härtung (**umgesetzt**)
-1. **HTTP Security Headers auf Pages & API (CC6.6) – ✅ umgesetzt:**
-   - `apps/web/src/hooks.server.ts` (für SvelteKit SSR) + `apps/web/_headers` (für statische Assets) + `hono/secure-headers` in `apps/api/src/app.ts` setzen durchgehend `Strict-Transport-Security`, `Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` und `Permissions-Policy`.
-2. **D1-Rate-Limiting auf öffentlichen Endpunkten (CC6.1 / A1.2) – ✅ umgesetzt:**
-   - DSGVO-konformes Rate-Limiting (`rate_limit_buckets`, ausschließlich SHA-256-gehashte IP-Keys, keine Klartext-IPs) auf `/api/auth/sign-in/*`, `/api/auth/request-password-reset`, `/api/invitations/*` und `/api/telemetry/*` sowie globale Stunden-Obergrenze für `app_error_logs`.
-3. **Atomare D1-Transaktionen (`runAtomicBatch` / `db.batch`) (PI1.4) – ✅ umgesetzt:**
-   - `invitations/accept`, `trials/:id/promote` und `members/:id/status` laufen atomar über `apps/api/src/db/atomic.ts` (natives D1 `db.batch(...)`, in Vitest synchron transaktional).
-4. **Umgebungsgebundene CORS/Auth-Origins – ✅ umgesetzt:**
-   - `apps/api/src/lib/origins.ts` erlaubt `http://localhost:5173` / `127.0.0.1:5173` ausschließlich bei `APP_ENV === "local"` (niemals in Staging oder Production).
+#### P0 – Basis-Härtung (**vollständig umgesetzt**)
+1. **HTTP Security Headers auf Pages & API (CC6.6) – ✅ umgesetzt:** `Strict-Transport-Security`, `Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Permissions-Policy`.
+2. **D1-Rate-Limiting auf öffentlichen Endpunkten (CC6.1 / A1.2) – ✅ umgesetzt:** `rate_limit_buckets` mit SHA-256-gehashten IP-Keys + globale Stunden-Obergrenze für `app_error_logs`.
+3. **Atomare D1-Transaktionen (`runAtomicBatch` / `db.batch`) (PI1.4) – ✅ umgesetzt:** Für `invitations/accept`, `trials/:id/promote`, `members/:id/status` und `updateMemberMasterData`.
+4. **Umgebungsgebundene CORS/Auth-Origins – ✅ umgesetzt:** `localhost` / `127.0.0.1` ausschließlich bei `APP_ENV === "local"`.
 
-#### P1 – Vor Production Go-Live (Phase 2 – Code umgesetzt, manuelle Account-Settings offen)
-4. **Security Audit Log (`audit_logs`) für privilegierte Aktionen (CC7.2 / CC6.2) – ✅ umgesetzt:**
-   - Append-only Tabelle `audit_logs` (`apps/api/src/services/audit-service.ts`) protokolliert Rollenänderungen, Einladungen, Statuswechsel, Schnupperer-Aufnahmen, Beitragsbuchungen/-stornos, Jahreswechsel, News-Aktionen und Passwortänderungen ohne sensible Feldwerte; Admin-Ansicht unter `/board/audit`.
-5. **Passwort-Ändern & Supply-Chain-Scanning (CC6.1 / CC8.1) – ✅ umgesetzt:**
-   - Eingeloggte Mitglieder können ihr Passwort direkt unter `/me` ändern (`POST /api/me/change-password`, optional inkl. Abmeldung anderer Sitzungen).
-   - `.github/dependabot.yml` (npm, GitHub Actions, OpenTofu) sowie `pnpm audit --prod --audit-level=high` in `.github/workflows/ci.yml` sind aktiv.
-6. **Manuelle CI/CD- & Account-Governance vor dem ersten Production-Deploy (CC6.2 / CC6.3 / CC8.1) – ⏳ manuell in GitHub/Cloudflare:**
-   - **GitHub Branch Protection** auf `main` (CI muss grün sein, keine Force-Pushes).
-   - **GitHub Environment Protection** für `production` (Required Reviewer vor jedem Prod-Deploy).
-   - **Getrennte Cloudflare API Tokens** als Environment-Secrets für `staging` vs. `production` (Least Privilege) + `EMAIL_API_KEY` (Brevo) als Production-Secret.
-   - **2FA im Cloudflare-Account** (`chorisma2000@gmail.com`) und im GitHub-Account verpflichtend aktivieren (optional später TOTP-2FA für `board`/`admin` in der App).
+#### P1 – Production Go-Live & Edge-Härtung (**umgesetzt**)
+5. **Security Audit Log (`audit_logs`) (CC7.2 / CC6.2) – ✅ umgesetzt:** Append-only Protokollierung privilegierter Aktionen unter `/board/audit`.
+6. **Passwort-Ändern & Supply-Chain-Härtung (CC6.1 / CC8.1) – ✅ umgesetzt:** `/me` Passwortwechsel, Dependabot mit 10 Tagen Release-Age-Cooldown & Auto-Merge, `pnpm audit --prod --audit-level=high` in CI.
+7. **Cloudflare Edge Security & App-Härtung (CC6.6 / A1.2) – ✅ umgesetzt:** WAF Custom Rules, Edge Rate Limit, Bot Fight Mode + AI-Scraper-Block, Zone HSTS, `*.pages.dev`-API-Block (`403`), `robots.txt`, `/.well-known/security.txt`.
+8. **CI/CD- & Account-Governance (CC6.2 / CC6.3 / CC8.1) – ✅ Kernmaßnahmen umgesetzt:** GitHub Branch Protection auf `main` und 2FA in Cloudflare & GitHub sind aktiv.
 
-#### P2 – Nice-to-have / Betriebliche Reife
-7. **Staging-Zugriffsschutz & Restore-Übung (CC6.6 / A1.3):**
-   - Optional Cloudflare Access (Zero Trust Free Tier) vor `chorisma-web-staging.pages.dev`, falls Staging nicht öffentlich erreichbar sein soll.
-   - Einmaliger dokumentierter Restore-Test mit Cloudflare **D1 Time Travel** auf Staging, um im Ernstfall den Ablauf sicher zu beherrschen.
-8. **CORS & `BETTER_AUTH_URL` Härtung:**
-   - In `production` `http://localhost:5173` nicht mehr in `trustedOrigins` / CORS zulassen (nur wenn `APP_ENV === 'local'`).
+#### P2 – Optionale betriebliche Reife (Backlog)
+9. **Erweiterte Governance (bei Team-Wachstum):** GitHub Environment Protection (`production` mit Required Reviewer), getrennte Cloudflare API Tokens für Staging vs. Production, optional TOTP-2FA für `board`/`admin`.
+10. **Staging-Zugriffsschutz & Restore-Übung (CC6.6 / A1.3):** Optional Cloudflare Access vor `staging.chorisma-leipzig.app` sowie ein dokumentierter Restore-Test mit Cloudflare **D1 Time Travel** auf Staging.
