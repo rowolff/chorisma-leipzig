@@ -87,7 +87,7 @@ resource "cloudflare_r2_bucket" "attachments_prod" {
 # --- 4. DNS-Zone, Custom Domains & Brevo E-Mail-Authentifizierung ------------
 
 data "cloudflare_zones" "app" {
-  count = (var.enable_custom_domains || var.enable_brevo_dns) ? 1 : 0
+  count = (var.enable_custom_domains || var.enable_brevo_dns || var.enable_edge_security) ? 1 : 0
   name  = var.dns_zone_name
   account = {
     id = var.cloudflare_account_id
@@ -95,7 +95,7 @@ data "cloudflare_zones" "app" {
 }
 
 locals {
-  app_zone_id = (var.enable_custom_domains || var.enable_brevo_dns) ? data.cloudflare_zones.app[0].result[0].id : null
+  app_zone_id = (var.enable_custom_domains || var.enable_brevo_dns || var.enable_edge_security) ? data.cloudflare_zones.app[0].result[0].id : null
 }
 
 resource "cloudflare_pages_domain" "staging" {
@@ -207,4 +207,82 @@ resource "cloudflare_dns_record" "brevo_brand_img_news" {
   ttl     = 1
   proxied = false
   comment = "Brevo Branded Subdomain (Image Routing)"
+}
+
+# --- 5. Cloudflare Edge Security (WAF, Rate-Limit, Bot Fight Mode & HSTS) ----
+# Schützt die interne Vereins-App bereits am Cloudflare-Edge vor Scannern und
+# Auslands-Bots (0 Worker-Aufrufe, 0 D1-Queries, 0 EUR im Cloudflare Free Plan).
+
+resource "cloudflare_ruleset" "waf_custom_rules" {
+  count       = var.enable_edge_security ? 1 : 0
+  zone_id     = local.app_zone_id
+  name        = "CHORisma WAF Custom Rules"
+  description = "Blockt typische Exploit-Scanner-Pfade und stellt Traffic außerhalb Europas eine Managed Challenge"
+  kind        = "zone"
+  phase       = "http_request_firewall_custom"
+
+  rules = [
+    {
+      ref         = "block_scanner_paths"
+      description = "Typische Exploit- und CMS-Scanner-Pfade direkt am Edge blocken"
+      expression  = "(lower(http.request.uri.path) contains \"/wp-\" or lower(http.request.uri.path) contains \".php\" or lower(http.request.uri.path) contains \"/.env\" or lower(http.request.uri.path) contains \"/.git\" or lower(http.request.uri.path) contains \"/xmlrpc\" or lower(http.request.uri.path) contains \"/phpmyadmin\" or lower(http.request.uri.path) contains \"/cgi-bin\" or lower(http.request.uri.path) contains \"/actuator\")"
+      action      = "block"
+      enabled     = true
+    },
+    {
+      ref         = "challenge_non_europe"
+      description = "Managed Challenge für Seitenaufrufe außerhalb der europäischen Allowlist (bewusst ohne RU/BY; API, JS-Chunks und PWA-Assets bleiben ungestört)"
+      expression  = "(not ip.src.country in {\"DE\" \"AT\" \"CH\" \"NL\" \"BE\" \"LU\" \"FR\" \"IT\" \"ES\" \"PT\" \"PL\" \"CZ\" \"SK\" \"HU\" \"DK\" \"SE\" \"NO\" \"FI\" \"GB\" \"IE\" \"HR\" \"SI\" \"GR\" \"EE\" \"LV\" \"LT\" \"RO\" \"BG\" \"CY\" \"MT\" \"IS\" \"LI\" \"AD\" \"MC\" \"SM\" \"VA\" \"AL\" \"BA\" \"MD\" \"ME\" \"MK\" \"RS\" \"UA\"} and not starts_with(http.request.uri.path, \"/api/\") and not starts_with(http.request.uri.path, \"/_app/\") and not http.request.uri.path in {\"/robots.txt\" \"/.well-known/security.txt\" \"/manifest.webmanifest\" \"/icon.svg\" \"/favicon.ico\"})"
+      action      = "managed_challenge"
+      enabled     = true
+    },
+  ]
+}
+
+resource "cloudflare_ruleset" "edge_rate_limit" {
+  count       = var.enable_edge_security ? 1 : 0
+  zone_id     = local.app_zone_id
+  name        = "CHORisma Auth Edge Rate Limit"
+  description = "Schützt öffentliche Auth- und Einladungs-Endpunkte bereits am Edge vor Brute-Force-Wellen"
+  kind        = "zone"
+  phase       = "http_ratelimit"
+
+  rules = [
+    {
+      ref         = "rate_limit_auth_endpoints"
+      description = "Max. 20 Requests pro 10 Sekunden je IP auf /api/auth/* und /api/invitations/accept"
+      expression  = "(starts_with(http.request.uri.path, \"/api/auth/\") or http.request.uri.path eq \"/api/invitations/accept\")"
+      action      = "block"
+      enabled     = true
+      ratelimit = {
+        characteristics     = ["cf.colo.id", "ip.src"]
+        period              = 10
+        requests_per_period = 20
+        mitigation_timeout  = 10
+      }
+    },
+  ]
+}
+
+resource "cloudflare_bot_management" "zone" {
+  count                 = (var.enable_custom_domains || var.enable_brevo_dns || var.enable_edge_security) ? 1 : 0
+  zone_id               = local.app_zone_id
+  fight_mode            = var.enable_edge_security
+  ai_bots_protection    = var.enable_edge_security ? "block" : "disabled"
+  is_robots_txt_managed = false
+}
+
+resource "cloudflare_zone_setting" "hsts" {
+  count      = (var.enable_custom_domains || var.enable_brevo_dns || var.enable_edge_security) ? 1 : 0
+  zone_id    = local.app_zone_id
+  setting_id = "security_header"
+  value = {
+    strict_transport_security = {
+      enabled            = var.enable_edge_security
+      max_age            = var.enable_edge_security ? 31536000 : 0
+      include_subdomains = var.enable_edge_security
+      nosniff            = var.enable_edge_security
+      preload            = false
+    }
+  }
 }

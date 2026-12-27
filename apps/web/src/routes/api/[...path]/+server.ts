@@ -61,6 +61,17 @@ async function proxyToApi(
 	url: URL,
 	platform: App.Platform | undefined,
 ): Promise<Response> {
+	// Technische *.pages.dev-Hosts (inkl. Preview-Aliases) dürfen die Zone-WAF & das
+	// Edge-Rate-Limit auf chorisma-leipzig.app nicht per POST/API-Request umgehen.
+	if (url.hostname.toLowerCase().endsWith('.pages.dev')) {
+		return Response.json(
+			{
+				error: 'Direkte API-Aufrufe über pages.dev sind deaktiviert. Bitte nutze die offizielle App-Domain.',
+			},
+			{ status: 403 },
+		);
+	}
+
 	const apiService = platform?.env?.API;
 	const headers = new Headers(request.headers);
 	headers.delete('host');

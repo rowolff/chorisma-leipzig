@@ -1,0 +1,3 @@
+# CHORisma Leipzig e.V. – Interne Mitglieder-App (nicht für Suchmaschinen oder Crawler bestimmt)
+User-agent: *
+Disallow: /

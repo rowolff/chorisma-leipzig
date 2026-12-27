@@ -1,11 +1,22 @@
 import type { HandleClientError } from '@sveltejs/kit';
-import { reportFrontendError } from '$lib/telemetry';
+import {
+	reportFrontendError,
+	tryRecoverFromStaleChunkError,
+} from '$lib/telemetry';
 
 export const handleError: HandleClientError = ({ error, status, message }) => {
 	const err = error instanceof Error ? error : null;
+	const errorMessage = err?.message || message || 'SvelteKit-Clientfehler';
+
+	if (tryRecoverFromStaleChunkError(errorMessage)) {
+		return {
+			message: 'Die App wurde aktualisiert und wird neu geladen …',
+		};
+	}
+
 	reportFrontendError({
 		source: 'svelte_error',
-		message: err?.message || message || 'SvelteKit-Clientfehler',
+		message: errorMessage,
 		stack: err?.stack,
 		statusCode: status,
 	});

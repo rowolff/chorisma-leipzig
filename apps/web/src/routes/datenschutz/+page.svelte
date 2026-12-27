@@ -107,9 +107,20 @@
 					(§ 25 Abs. 2 Nr. 2 TDDDG).
 				</li>
 				<li>
-					<strong class="text-[var(--color-ink)]">Lokaler Browser-Speicher (`localStorage`):</strong>
-					Speichert ausschließlich die Versionsnummer des bereits bestätigten Datenschutzhinweises
-					auf dem jeweiligen Gerät, damit der Hinweis nicht bei jedem Seitenaufruf erneut erscheint.
+					<strong class="text-[var(--color-ink)]">Sicherheits-Cookies von Cloudflare (`__cf_bm`, `cf_clearance`):</strong>
+					Technisch unbedingt erforderlich zur Abwehr automatisierter Angriffe und Bots
+					(Bot Fight Mode bzw. Sicherheitsprüfung bei Zugriffen außerhalb Europas, § 25 Abs. 2 Nr. 2
+					TDDDG, Art. 6 Abs. 1 lit. f DSGVO). Speicherdauer: <code>__cf_bm</code> bis zu 30 Minuten;
+					<code>cf_clearance</code> wird nur nach bestandener Sicherheitsprüfung gesetzt (Standarddauer
+					30 Minuten).
+				</li>
+				<li>
+					<strong class="text-[var(--color-ink)]">Lokaler Browser-Speicher (`localStorage` &amp; `sessionStorage`):</strong>
+					In <code>localStorage</code> wird ausschließlich die Versionsnummer des bereits bestätigten
+					Datenschutzhinweises auf dem jeweiligen Gerät gespeichert. In <code>sessionStorage</code>
+					wird temporär der Zeitstempel <code>chorisma_chunk_reload_at</code> abgelegt, um nach einem
+					App-Update einen einmaligen automatischen Neuladevorgang ohne Endlosschleife zu ermöglichen
+					(wird beim Schließen des Browser-Tabs automatisch gelöscht).
 				</li>
 			</ul>
 		</section>
