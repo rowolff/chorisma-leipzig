@@ -12,8 +12,10 @@ import {
     assertSeedAllowed,
     DEV_INVITE_TOKEN,
     DEV_SEED_PASSWORD,
+    resolveSeedPassword,
     seedDatabase,
 } from './db/seed.js';
+import { sha256Hex } from './lib/crypto.js';
 import { generateFantasySeedSql } from './db/export-staging-seed-sql.js';
 import type { Env } from './env.js';
 
@@ -103,13 +105,44 @@ describe('Seed Guard (AGENTS.md §4.1)', () => {
         ).not.toThrow();
     });
 
-    it('erzeugt gültiges, FK-sicheres Staging-Seed-SQL inkl. Login-Accounts', async () => {
-        const sql = await generateFantasySeedSql();
+    it('erzwingt in APP_ENV="staging" ein eigenes, starkes SEED_PASSWORD (nicht das öffentliche README-Passwort)', () => {
+        expect(() =>
+            resolveSeedPassword({ APP_ENV: 'staging' }),
+        ).toThrow(/SEED_PASSWORD/);
+        expect(() =>
+            resolveSeedPassword({ APP_ENV: 'staging', SEED_PASSWORD: 'kurz' }),
+        ).toThrow(/mindestens 12 Zeichen/);
+        expect(() =>
+            resolveSeedPassword({
+                APP_ENV: 'staging',
+                SEED_PASSWORD: DEV_SEED_PASSWORD,
+            }),
+        ).toThrow(/Demo-Passwort/);
+        expect(
+            resolveSeedPassword({
+                APP_ENV: 'staging',
+                SEED_PASSWORD: 'Eigenes-Staging-Secret-2026!',
+            }),
+        ).toBe('Eigenes-Staging-Secret-2026!');
+        expect(resolveSeedPassword({ APP_ENV: 'local' })).toBe(
+            DEV_SEED_PASSWORD,
+        );
+    });
+
+    it('erzeugt gültiges, FK-sicheres Staging-Seed-SQL inkl. benutzerdefiniertem Passwort & Invite-Token', async () => {
+        const customStagingPassword = 'Eigenes-Staging-Secret-2026!';
+        const customInviteToken = 'staging-random-invite-token-xyz-987654321';
+        const sql = await generateFantasySeedSql({
+            seedPassword: customStagingPassword,
+            inviteToken: customInviteToken,
+        });
         expect(sql).toContain('admin@example.test');
         expect(sql).toContain('vorstand@example.test');
         expect(sql).toContain('chorleitung@example.test');
         expect(sql).toContain('mitglied@example.test');
         expect(sql).not.toContain('BEGIN TRANSACTION');
+        expect(sql).not.toContain(await sha256Hex(DEV_INVITE_TOKEN));
+        expect(sql).toContain(await sha256Hex(customInviteToken));
 
         const freshSqlite = new Database(':memory:');
         freshSqlite.pragma('foreign_keys = ON');
@@ -125,9 +158,42 @@ describe('Seed Guard (AGENTS.md §4.1)', () => {
                 c: number;
             }
         ).c;
-        freshSqlite.close();
         expect(memberCount).toBe(28);
         expect(userCount).toBe(4);
+
+        const freshDb = drizzle(freshSqlite, { schema });
+        const freshApp = createApp(freshDb as unknown as AppDb);
+
+        // Öffentliches README-Passwort darf NICHT funktionieren
+        const badLogin = await freshApp.request(
+            '/api/auth/sign-in/email',
+            {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    email: 'admin@example.test',
+                    password: DEV_SEED_PASSWORD,
+                }),
+            },
+            testEnv,
+        );
+        expect(badLogin.status).toBe(401);
+
+        // Benutzerdefiniertes Staging-Passwort funktioniert
+        const goodLogin = await freshApp.request(
+            '/api/auth/sign-in/email',
+            {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    email: 'admin@example.test',
+                    password: customStagingPassword,
+                }),
+            },
+            testEnv,
+        );
+        expect(goodLogin.status).toBe(200);
+        freshSqlite.close();
     });
 });
 

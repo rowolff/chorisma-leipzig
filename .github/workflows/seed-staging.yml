@@ -45,7 +45,13 @@ jobs:
         env:
           APP_ENV: staging
           ALLOW_SEED: 'true'
-        run: pnpm exec tsx src/db/export-staging-seed-sql.ts .wrangler/staging-seed.sql
+          SEED_PASSWORD: ${{ secrets.STAGING_SEED_PASSWORD }}
+        run: |
+          if [ -z "$SEED_PASSWORD" ]; then
+            echo "::error::GitHub Secret STAGING_SEED_PASSWORD fehlt (mind. 12 Zeichen, verschieden vom öffentlichen lokalen Demo-Passwort)."
+            exit 1
+          fi
+          pnpm exec tsx src/db/export-staging-seed-sql.ts .wrangler/staging-seed.sql
 
       - name: Staging D1 Database ID dynamisch ermitteln & in wrangler.toml eintragen
         env:

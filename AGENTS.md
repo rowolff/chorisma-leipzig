@@ -22,6 +22,7 @@ Die Anwendung löst die bisherige Google-Sheets-Mitgliederverwaltung ab und wird
    - In `local` und `staging` dürfen **niemals** echte personenbezogene Daten verwendet werden.
    - Nutze ausschließlich `apps/api/src/db/seed.ts` mit klar erkennbaren Fantasienutzern (`*.example.test`, z. B. `admin@example.test`, `vorstand@example.test`, `mitglied@example.test`, ~25 fiktive Chormitglieder in allen 8 Stimmgruppen + 3 Schnupperer + Beispielproben).
    - Das Seed-Skript muss hart abbrechen, wenn `APP_ENV === "production"` oder `ALLOW_SEED !== "true"`.
+   - Für `APP_ENV === "staging"` muss zwingend ein eigenes `SEED_PASSWORD` (mind. 12 Zeichen, verschieden vom öffentlichen lokalen `DEV_SEED_PASSWORD` aus `README.md`, z. B. via GitHub Secret `STAGING_SEED_PASSWORD`) gesetzt sein; das öffentliche `DEV_INVITE_TOKEN` wird auf Staging durch ein zufälliges Token ersetzt und `staging.chorisma-leipzig.app` ist zusätzlich durch **Cloudflare Access** geschützt.
 2. **E-Mail-Schutz in Local & Staging:**
    - Wenn `EMAIL_MODE !== "live"`, dürfen keine externen E-Mail-APIs aufgerufen werden (nur Console-Log oder lokales Dev-Preview).
 3. **Rollen & minimale Datenexposition (Server-Side RBAC):**

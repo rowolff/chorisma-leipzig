@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -31,10 +32,17 @@ import { sha256Hex } from '../lib/crypto.js';
 
 export const DEV_SEED_PASSWORD = 'ChorismaDev2026!';
 export const DEV_INVITE_TOKEN = 'dev-invite-token-chorisma-2026-example';
+const MIN_STAGING_SEED_PASSWORD_LENGTH = 12;
 
 export interface SeedGuardEnv {
     APP_ENV?: string;
     ALLOW_SEED?: string;
+    SEED_PASSWORD?: string;
+}
+
+export interface SeedDatabaseOptions {
+    seedPassword?: string;
+    inviteToken?: string;
 }
 
 /**
@@ -52,6 +60,41 @@ export function assertSeedAllowed(env: SeedGuardEnv): void {
             'ABBRUCH: Seed-Skript benötigt explizit ALLOW_SEED="true" (und APP_ENV !== "production").',
         );
     }
+}
+
+/**
+ * Ermittelt das Seed-Passwort abhängig von der Umgebung:
+ * - In "staging" MUSS SEED_PASSWORD gesetzt sein (mind. 12 Zeichen, verschieden vom
+ *   öffentlichen lokalen Demo-Passwort aus README.md), damit Bots/Scanner das Repo-Passwort
+ *   niemals auf Staging nutzen können.
+ * - Lokal ("local") fällt es bequem auf DEV_SEED_PASSWORD zurück, sofern SEED_PASSWORD leer ist.
+ */
+export function resolveSeedPassword(env: SeedGuardEnv): string {
+    const customPassword = env.SEED_PASSWORD;
+    if (env.APP_ENV === 'staging') {
+        if (!customPassword || customPassword.trim().length < MIN_STAGING_SEED_PASSWORD_LENGTH) {
+            throw new Error(
+                `ABBRUCH: Für APP_ENV="staging" muss SEED_PASSWORD mit mindestens ${MIN_STAGING_SEED_PASSWORD_LENGTH} Zeichen gesetzt sein (z. B. über GitHub Secret STAGING_SEED_PASSWORD).`,
+            );
+        }
+        if (customPassword.trim() === DEV_SEED_PASSWORD || customPassword === DEV_SEED_PASSWORD) {
+            throw new Error(
+                'ABBRUCH: Für APP_ENV="staging" darf nicht das öffentliche lokale Demo-Passwort aus README.md verwendet werden.',
+            );
+        }
+        return customPassword;
+    }
+
+    if (customPassword && customPassword.length > 0) {
+        if (customPassword.trim().length < 8) {
+            throw new Error(
+                'ABBRUCH: Benutzerdefiniertes SEED_PASSWORD muss mindestens 8 Zeichen lang sein.',
+            );
+        }
+        return customPassword;
+    }
+
+    return DEV_SEED_PASSWORD;
 }
 
 interface SeedMemberSpec {
@@ -718,7 +761,10 @@ export interface SeedResult {
 export async function seedDatabase(
     db: BetterSQLite3Database<typeof schema>,
     now = new Date(),
+    options: SeedDatabaseOptions = {},
 ): Promise<SeedResult> {
+    const seedPassword = options.seedPassword ?? DEV_SEED_PASSWORD;
+    const inviteToken = options.inviteToken ?? DEV_INVITE_TOKEN;
     // 1. Bestehende Testdaten in FK-sicherer Reihenfolge leeren
     db.delete(rateLimitBuckets).run();
     db.delete(appErrorLogs).run();
@@ -782,7 +828,7 @@ export async function seedDatabase(
     }
 
     // 3. Login-Accounts für admin@, vorstand@, mitglied@ (mit echtem Better-Auth-Passwort-Hash)
-    const passwordHash = await hashPassword(DEV_SEED_PASSWORD);
+    const passwordHash = await hashPassword(seedPassword);
     const accountSpecs = FANTASY_MEMBERS.filter((m) => m.accountRole);
     let adminUserId: string | null = null;
 
@@ -821,7 +867,7 @@ export async function seedDatabase(
     }
 
     // 4. Beispiel-Einladungslink für ein aktives Mitglied ohne Account (Johanna M-004)
-    const inviteTokenHash = await sha256Hex(DEV_INVITE_TOKEN);
+    const inviteTokenHash = await sha256Hex(inviteToken);
     db.insert(invitations)
         .values({
             id: deterministicUuid(900),
@@ -1199,8 +1245,14 @@ export async function seedDatabase(
         trialsCount: trialMembers.length,
         usersCount: accountSpecs.length,
         rehearsalsCount: rehearsalIds.length,
-        demoPassword: DEV_SEED_PASSWORD,
-        sampleInviteToken: DEV_INVITE_TOKEN,
+        demoPassword:
+            seedPassword === DEV_SEED_PASSWORD
+                ? DEV_SEED_PASSWORD
+                : '(benutzerdefiniertes SEED_PASSWORD)',
+        sampleInviteToken:
+            inviteToken === DEV_INVITE_TOKEN
+                ? DEV_INVITE_TOKEN
+                : '(zufällig generiert)',
     };
 }
 
@@ -1253,10 +1305,17 @@ function findLocalD1SqlitePath(): string {
 }
 
 async function runCli(): Promise<void> {
-    assertSeedAllowed({
+    const env = {
         APP_ENV: process.env.APP_ENV,
         ALLOW_SEED: process.env.ALLOW_SEED,
-    });
+        SEED_PASSWORD: process.env.SEED_PASSWORD,
+    };
+    assertSeedAllowed(env);
+    const seedPassword = resolveSeedPassword(env);
+    const inviteToken =
+        env.APP_ENV === 'staging'
+            ? crypto.randomBytes(24).toString('base64url')
+            : DEV_INVITE_TOKEN;
 
     const sqlitePath = findLocalD1SqlitePath();
     const sqlite = new Database(sqlitePath);
@@ -1264,7 +1323,10 @@ async function runCli(): Promise<void> {
 
     try {
         const db = drizzle(sqlite, { schema });
-        const result = await seedDatabase(db);
+        const result = await seedDatabase(db, new Date(), {
+            seedPassword,
+            inviteToken,
+        });
         console.log('CHORisma Leipzig – Fantasiedaten-Seed erfolgreich!');
         console.log(`  SQLite-Datei : ${sqlitePath}`);
         console.log(`  Mitglieder   : ${result.membersCount} (alle 8 Stimmgruppen + Chorleitung/Passiv/Archiv)`);
