@@ -24,10 +24,13 @@ Voraussetzung: Node.js `v26.15.1` (siehe `.nvmrc`) und `pnpm`.
    pnpm dev
    ```
 
-### Lokale Demo-Zugänge (Passwort: `ChorismaDev2026!`)
+### Lokale Demo-Zugänge (ausschließlich `localhost`, Passwort: `ChorismaDev2026!`)
 - `admin@example.test` (Rolle: `admin`)
 - `vorstand@example.test` (Rolle: `board`)
+- `chorleitung@example.test` (Rolle: `board`)
 - `mitglied@example.test` (Rolle: `member`)
+
+*(Hinweis: Auf **Staging** wird das lokale Demo-Passwort vom Seed-Skript hart abgelehnt – dort ist ein eigenes `STAGING_SEED_PASSWORD`-Secret erforderlich, es wird kein statisches Dev-Einladungstoken angelegt und **Cloudflare Access** ist vorgeschaltet. Nach dem erstmaligen Hinterlegen von `STAGING_SEED_PASSWORD` muss der manuelle Workflow **„Seed Staging D1“** einmalig ausgeführt werden, damit bestehende Staging-Passwörter, Sessions und Einladungen vollständig zurückgesetzt und ersetzt werden.)*
 
 ## Qualitätssicherung
 - `pnpm typecheck` – TypeScript- & Svelte-Prüfung über alle Workspaces

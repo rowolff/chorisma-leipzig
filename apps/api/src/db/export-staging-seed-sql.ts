@@ -4,7 +4,13 @@ import { fileURLToPath } from 'node:url';
 import Database from 'better-sqlite3';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
 import { schema } from './schema.js';
-import { assertSeedAllowed, seedDatabase } from './seed.js';
+import {
+    assertSeedAllowed,
+    DEV_INVITE_TOKEN,
+    resolveSeedPassword,
+    seedDatabase,
+    type SeedDatabaseOptions,
+} from './seed.js';
 
 const DELETE_ORDER = [
     'rate_limit_buckets',
@@ -86,14 +92,16 @@ function applyMigrationsToSqlite(sqlite: Database.Database): void {
  * Erzeugt aus der zentralen `seedDatabase()`-Quelle eine D1-kompatible SQL-Datei
  * (ohne BEGIN/COMMIT, da Cloudflare D1 --file eigene Batches verwendet).
  */
-export async function generateFantasySeedSql(): Promise<string> {
+export async function generateFantasySeedSql(
+    options: SeedDatabaseOptions = {},
+): Promise<string> {
     const sqlite = new Database(':memory:');
     sqlite.pragma('foreign_keys = ON');
 
     try {
         applyMigrationsToSqlite(sqlite);
         const db = drizzle(sqlite, { schema });
-        await seedDatabase(db);
+        await seedDatabase(db, new Date(), options);
 
         const lines: string[] = [
             '-- CHORisma Leipzig e.V. – Fantasiedaten-Seed (NUR Local/Staging, niemals Production!)',
@@ -124,23 +132,33 @@ export async function generateFantasySeedSql(): Promise<string> {
 
 async function runCli(): Promise<void> {
     // Harte Schutzregel (AGENTS.md §4.1)
-    assertSeedAllowed({
+    const env = {
         APP_ENV: process.env.APP_ENV,
         ALLOW_SEED: process.env.ALLOW_SEED,
-    });
+        SEED_PASSWORD: process.env.SEED_PASSWORD,
+    };
+    assertSeedAllowed(env);
 
-    if (process.env.APP_ENV !== 'staging' && process.env.APP_ENV !== 'local') {
+    if (env.APP_ENV !== 'staging' && env.APP_ENV !== 'local') {
         throw new Error(
-            `ABBRUCH: Staging-SQL-Export nur für APP_ENV="staging" oder "local" erlaubt (erhalten: "${process.env.APP_ENV ?? ''}").`,
+            `ABBRUCH: Staging-SQL-Export nur für APP_ENV="staging" oder "local" erlaubt (erhalten: "${env.APP_ENV ?? ''}").`,
         );
     }
+
+    const seedPassword = resolveSeedPassword(env);
+    // In Staging keine statische Beispiel-Einladung anlegen (Einladungen über /board/members erstellen)
+    const inviteToken = env.APP_ENV === 'staging' ? null : DEV_INVITE_TOKEN;
 
     const outArg = process.argv[2] ?? '.wrangler/staging-seed.sql';
     const outPath = path.resolve(process.cwd(), outArg);
     fs.mkdirSync(path.dirname(outPath), { recursive: true });
 
-    const sql = await generateFantasySeedSql();
-    fs.writeFileSync(outPath, sql, 'utf-8');
+    const sql = await generateFantasySeedSql({ seedPassword, inviteToken });
+    if (fs.existsSync(outPath)) {
+        fs.unlinkSync(outPath);
+    }
+    fs.writeFileSync(outPath, sql, { encoding: 'utf-8', mode: 0o600 });
+    fs.chmodSync(outPath, 0o600);
     console.log(
         `Staging-Seed-SQL erfolgreich erzeugt: ${outPath} (${sql.split('\n').length} Zeilen)`,
     );
