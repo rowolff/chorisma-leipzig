@@ -37,7 +37,7 @@
 ### Governance & Account-Schutz (SOC 2 P1)
 - [x] GitHub Branch Protection auf `main` aktiv (Public Repo, CI-Checks erforderlich, keine Force-Pushes)
 - [x] Dependabot mit 10 Tagen Minimum Release Age (`cooldown`) + Auto-Merge für unproblematische Updates aktiv
-- [x] GitHub Actions auf Commit-SHAs gepinnt (`persist-credentials: false`, minimale `permissions`) und CI-Secrets strikt auf Step-Ebene isoliert
+- [x] GitHub Actions auf Commit-SHAs gepinnt (`persist-credentials: false`, minimale `permissions`) und CI-Secrets erst auf Step-Ebene übergeben (keine direkte Secret-Vererbung in `pnpm install`/Build; siehe [ARCHITECTURE.md](ARCHITECTURE.md))
 - [x] 2FA im Cloudflare-Account (`chorisma2000@gmail.com`) und im GitHub-Account aktiv
 - [ ] Optional (Secret-Hygiene): `EMAIL_API_KEY` und `PROD_BETTER_AUTH_SECRET` aus den GitHub Secrets entfernen (liegen bereits dauerhaft am Prod-Worker; `deploy-production.yml` überspringt leere Secrets) und am `CLOUDFLARE_API_TOKEN` ein 90–180-Tage-Ablaufdatum (TTL) setzen
 - [ ] Optional (später): GitHub Environment `production` Required Reviewer (bei mehreren Maintainern) und getrennte Cloudflare API Tokens für `staging` vs. `production`
