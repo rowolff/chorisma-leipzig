@@ -161,7 +161,7 @@ flowchart LR
   - **Invite-Only Authentifizierung:** Öffentliche Registrierung ist doppelt gesperrt (`disableSignUp: true` + `403`-Route). Passwörter sind mit `scrypt` gehasht; Einmal-Einladungs-Tokens liegen ausschließlich SHA-256-gehasht in der DB. Passwort-Änderung unter `/me` unterstützt optionalen Widerruf anderer Sitzungen.
   - **Serverseitige RBAC & sofortige Sperre:** Jede geschützte Route prüft Session, Rolle/Permission (`member`, `board`, `admin`), `banned` und `member.status !== 'left'`. Bei Austritt oder Admin-E-Mail-Änderung werden aktive Sessions (und bei E-Mail-Wechsel auch offene Reset-Tokens & Einladungen) atomar widerrufen.
   - **SQL-Injection-, XSS- & Redirect-Schutz:** Durchgehend Drizzle Prepared Statements, Zod-Validierung, escape-first Markdown-Rendering (Web & E-Mail), Magic-Byte-Prüfung für PDFs (`%PDF-`) und Avatare (`WebP`/`JPEG`/`PNG`), Open-Redirect-Schutz auf `/login?redirect=...`, `robots.txt` und `/.well-known/security.txt`.
-  - **Reproduzierbares Change Management & Supply Chain (CC8):** Git-basiertes IaC (`infra/` mit OpenTofu, EU-R2-Remote-State + Lockfile, `-lockfile=readonly`), Branch Protection auf `main`, Dependabot mit 10 Tagen Minimum Release Age (`cooldown`) + Auto-Merge, `pnpm-lock.yaml` (`--frozen-lockfile`), `pnpm audit --prod --audit-level=high` und 56 automatisierte Vitest-Tests (RBAC, Directory-Datenschutz, QR-Fenster, PII-Scrubbing, Admin-Edit, CSV-Import).
+  - **Reproduzierbares Change Management & Supply Chain (CC8):** Git-basiertes IaC (`infra/` mit OpenTofu, EU-R2-Remote-State + Lockfile, `-lockfile=readonly`), Branch Protection auf `main`, Dependabot mit 10 Tagen Minimum Release Age (`cooldown`) + Auto-Merge (mit Ausschluss für `.github/workflows/` & `infra/`), **SHA-gepinnte GitHub Actions** (`persist-credentials: false`, minimale `permissions: contents: read`), **Step-isolierte CI-Secrets** (weder `pnpm install` noch Tests oder Builds erhalten Zugriff auf `CLOUDFLARE_API_TOKEN` oder R2-Keys), `pnpm-lock.yaml` (`--frozen-lockfile`), `pnpm audit --prod --audit-level=high` und 56 automatisierte Vitest-Tests (RBAC, Directory-Datenschutz, QR-Fenster, PII-Scrubbing, Admin-Edit, CSV-Import).
 - **Confidentiality & Privacy (C1 / P1–P8):**
   - **Strikte Umgebungstrennung:** Keine echten Mitgliederdaten in `local`/`staging` oder Git/CI; `seed.ts` bricht bei `APP_ENV === "production"` oder `ALLOW_SEED !== "true"` hart ab; `EMAIL_MODE !== "live"` blockiert externe Mails; lokaler CSV-Import (`pnpm db:import-members`) erzeugt `0600`-SQL-Dateien ausschließlich lokal unter `.wrangler/`.
   - **Datenminimierung & Auth-geschützte Medien:** `GET /api/directory` liefert strikt nur 6 öffentliche Felder (`id`, `firstName`, `lastName`, `nameTag`, `voiceGroup`, `avatarUrl` – interne R2-Keys werden vor der JSON-Antwort herausgefiltert); PDF-Anhänge (`Cache-Control: private, max-age=300`) und Profilbilder (`Cache-Control: private, no-store`) in R2 werden ausschließlich authentifiziert über die API ausgeliefert; clientseitige Avatar-Skalierung (`256×256 px`) entfernt automatisch EXIF-/GPS-Daten.
@@ -188,3 +188,19 @@ flowchart LR
 #### P2 – Optionale betriebliche Reife (Backlog)
 9. **Erweiterte Governance (bei Team-Wachstum):** GitHub Environment Protection (`production` mit Required Reviewer), getrennte Cloudflare API Tokens für Staging vs. Production, optional TOTP-2FA für `board`/`admin`.
 10. **Staging-Zugriffsschutz & Restore-Übung (CC6.6 / A1.3):** Optional Cloudflare Access vor `staging.chorisma-leipzig.app` sowie ein dokumentierter Restore-Test mit Cloudflare **D1 Time Travel** auf Staging.
+
+---
+
+### Secret-Hygiene & Rotations-Konzept (CI/CD & Runtime)
+
+Da Cloudflare-API-Tokens, R2-State-Keys und der Brevo-API-Key statische Secrets sind, greifen zwei Verteidigungsebenen zusammen:
+
+1. **Minimale CI-Exposition:**
+   - `ci.yml` läuft vollständig ohne Secrets; `deploy-*.yml`, `seed-staging.yml`, `destroy-staging.yml` und `infra.yml` übergeben Secrets erst auf Step-Ebene direkt an `wrangler` bzw. `tofu` (niemals an `pnpm install`, Tests oder Builds).
+   - Runtime-Secrets des Production-Workers (`EMAIL_API_KEY`, `PROD_BETTER_AUTH_SECRET`) müssen nach dem erstmaligen Setzen nicht dauerhaft als GitHub Secrets vorgehalten werden: Sind sie in GitHub entfernt/leer, überspringt `deploy-production.yml` den jeweiligen `wrangler secret put`-Step, ohne bestehende Cloudflare Worker-Secrets anzutasten. Pflege/Rotation erfolgt dann direkt per `wrangler secret put <NAME> --env production` oder im Cloudflare-Dashboard.
+2. **Empfohlener Rotations-Rhythmus (ohne Downtime):**
+   - **`CLOUDFLARE_API_TOKEN`:** alle **3–6 Monate** (idealerweise direkt in Cloudflare ein Ablaufdatum/TTL von 90–180 Tagen setzen) → neuen Token mit identischen Minimalrechten anlegen, in GitHub Secrets aktualisieren, `infra.yml` (`plan`) testen, alten Token löschen.
+   - **`R2_STATE_ACCESS_KEY_ID` / `R2_STATE_SECRET_ACCESS_KEY`:** alle **6 Monate** (streng auf den Bucket `chorisma-tfstate` begrenzt) → neuen Token erzeugen, GitHub Secrets aktualisieren, `infra.yml` (`plan`) testen, alten Token löschen.
+   - **`EMAIL_API_KEY` (Brevo):** alle **6 Monate** → neuen Key in Brevo erzeugen, am Prod-Worker setzen (`wrangler secret put EMAIL_API_KEY --env production`), kurze Testmail prüfen, alten Key in Brevo löschen.
+   - **`PROD_BETTER_AUTH_SECRET`:** nur bei konkretem Verdacht (Rotation invalidiert alle aktiven Mitglieder-Sessions).
+3. **Notfall-Check bei Supply-Chain-Verdacht:** Betroffene Tokens sofort widerrufen/rollen sowie **Cloudflare Audit Log** (`Manage Account → Audit Log`) und **Brevo Transactional Logs** auf unerwartete Aktivitäten prüfen.
