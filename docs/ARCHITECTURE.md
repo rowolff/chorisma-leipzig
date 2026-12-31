@@ -2,7 +2,7 @@
 
 Dieses Dokument beschreibt die System- und Infrastruktur-Architektur der **CHORisma Leipzig e.V.** Mitglieder- und Vereins-App, vergleicht sie mit **Domain-Driven Design (DDD)** und bewertet den aktuellen Sicherheitsstand anhand der **SOC 2 Trust Services Criteria**.
 
-*(Stand: Production live unter `https://chorisma-leipzig.app`, Phasen 1, 2 & 2.5 inkl. Cloudflare Edge-Security, Admin-Stammdaten-Sync und lokalem CSV-Import-CLI umgesetzt.)*
+*(Stand: Production live unter `https://chorisma-leipzig.app`, Phasen 1, 2 & 2.5 inkl. Migration auf SvelteKit 3 + Hono 5 + Cloudflare Workers Static Assets, Cloudflare Edge-Security, Cloudflare Access auf Staging, Admin-Stammdaten-Sync und lokalem CSV-Import-CLI umgesetzt.)*
 
 ---
 
@@ -26,7 +26,7 @@ flowchart TB
         end
 
         subgraph Worker["Cloudflare Worker: apps/api (workers_dev = false)"]
-            Hono["Hono Router & RBAC Middleware"]
+            Hono["Hono 5 Router & RBAC Middleware"]
             Auth["Better Auth (Invite-Only, HttpOnly Cookie + Bearer)"]
             Services["Domain Services (news, member, avatar, audit) & PII-Scrubber"]
         end
@@ -65,7 +65,7 @@ flowchart TB
     GH --> Tofu
     Tofu -->|"S3 Backend + Lockfile"| R2State
     Tofu -->|"Control Plane API"| Cloudflare
-    GH -->|"Wrangler D1 Migrate & Deploy"| Cloudflare
+    GH -->|"Wrangler (API/D1) & cf deploy (Web)"| Cloudflare
 ```
 
 ### Request- & Authentifizierungsfluss (Same-Origin Service Binding)
@@ -76,14 +76,14 @@ Durch das interne Cloudflare **Service Binding** (`import { env } from 'cloudfla
 sequenceDiagram
     actor Mitglied as Mitglied (Browser / PWA)
     participant Edge as Cloudflare Edge (WAF / Rate Limit)
-    participant Web as Cloudflare Pages (apps/web)
+    participant Web as Web-Worker (apps/web)
     participant API as Hono Worker (apps/api)
     participant Auth as Better Auth & RBAC
     participant DB as Cloudflare D1 (EU)
 
     Mitglied->>Edge: POST /api/auth/sign-in/email
     Edge->>Web: Rate Limit OK (max 20 req / 10s)
-    Web->>API: Host-Check (kein pages.dev) -> Service Binding env.API.fetch()
+    Web->>API: Host-Check (kein pages.dev/workers.dev) -> Service Binding env.API.fetch()
     API->>Auth: D1 Rate Limit + scrypt-Hash gegen account.password prüfen
     Auth->>DB: SELECT user, account, members.status
     DB-->>Auth: Aktiv & nicht gesperrt (status != left)
@@ -156,7 +156,7 @@ flowchart LR
 ### Was bereits stark umgesetzt ist
 
 - **Security (CC6 / CC7 / CC8):**
-  - **Edge- & Perimeter-Härtung (OpenTofu in `infra/main.tf`):** WAF Custom Rules blocken typische Exploit-Scanner-Pfade (`/wp-*`, `.php`, `/.env`, `/.git`, `/xmlrpc`, `/phpmyadmin`, `/cgi-bin`, `/actuator`) direkt am Edge und stellen Seitenaufrufen außerhalb der europäischen Allowlist (bewusst ohne `RU`/`BY`, mit Ausnahme von `/api/`, `/_app/` und PWA-Assets) eine Managed Challenge. Ergänzt durch Edge Rate Limiting (max. 20 Req / 10 s je IP auf `/api/auth/*` & `/api/invitations/accept`), Bot Fight Mode + AI-Scraper-Block, Zone HSTS sowie `403`-Sperre für direkte `/api/*`-Aufrufe über `*.pages.dev`.
+  - **Edge- & Perimeter-Härtung (OpenTofu in `infra/main.tf`):** WAF Custom Rules blocken typische Exploit-Scanner-Pfade (`/wp-*`, `.php`, `/.env`, `/.git`, `/xmlrpc`, `/phpmyadmin`, `/cgi-bin`, `/actuator`) direkt am Edge und stellen Seitenaufrufen außerhalb der europäischen Allowlist (bewusst ohne `RU`/`BY`, mit Ausnahme von `/api/`, `/_app/` und PWA-Assets) eine Managed Challenge. Ergänzt durch Edge Rate Limiting (max. 20 Req / 10 s je IP auf `/api/auth/*` & `/api/invitations/accept`), Bot Fight Mode + AI-Scraper-Block, Zone HSTS, `workersDev: false` auf allen Workers sowie `403`-Sperre für direkte `/api/*`-Aufrufe über `*.pages.dev`/`*.workers.dev`.
   - **Zero-Trust / Capability-Isolation:** Cloudflare D1 hat keinen öffentlichen TCP-Port; nur der jeweilige API-Worker hat `env.DB` und `env.ATTACHMENTS` (`apps/web` hat keinen DB-/R2-Zugriff). `workers_dev = false` schottet den API-Worker ab.
   - **Invite-Only Authentifizierung:** Öffentliche Registrierung ist doppelt gesperrt (`disableSignUp: true` + `403`-Route). Passwörter sind mit `scrypt` gehasht; Einmal-Einladungs-Tokens liegen ausschließlich SHA-256-gehasht in der DB. Passwort-Änderung unter `/me` unterstützt optionalen Widerruf anderer Sitzungen.
   - **Serverseitige RBAC & sofortige Sperre:** Jede geschützte Route prüft Session, Rolle/Permission (`member`, `board`, `admin`), `banned` und `member.status !== 'left'`. Bei Austritt oder Admin-E-Mail-Änderung werden aktive Sessions (und bei E-Mail-Wechsel auch offene Reset-Tokens & Einladungen) atomar widerrufen.
@@ -174,7 +174,7 @@ flowchart LR
 ### Umsetzungsstand der SOC 2 Gap-Analyse
 
 #### P0 – Basis-Härtung (**vollständig umgesetzt**)
-1. **HTTP Security Headers auf Pages & API (CC6.6) – ✅ umgesetzt:** `Strict-Transport-Security`, `Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Permissions-Policy`.
+1. **HTTP Security Headers auf Web-Worker & API (CC6.6) – ✅ umgesetzt:** `Strict-Transport-Security`, `Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Permissions-Policy`.
 2. **D1-Rate-Limiting auf öffentlichen Endpunkten (CC6.1 / A1.2) – ✅ umgesetzt:** `rate_limit_buckets` mit SHA-256-gehashten IP-Keys + globale Stunden-Obergrenze für `app_error_logs`.
 3. **Atomare D1-Transaktionen (`runAtomicBatch` / `db.batch`) (PI1.4) – ✅ umgesetzt:** Für `invitations/accept`, `trials/:id/promote`, `members/:id/status` und `updateMemberMasterData`.
 4. **Umgebungsgebundene CORS/Auth-Origins – ✅ umgesetzt:** `localhost` / `127.0.0.1` ausschließlich bei `APP_ENV === "local"`.
@@ -182,7 +182,7 @@ flowchart LR
 #### P1 – Production Go-Live & Edge-Härtung (**umgesetzt**)
 5. **Security Audit Log (`audit_logs`) (CC7.2 / CC6.2) – ✅ umgesetzt:** Append-only Protokollierung privilegierter Aktionen unter `/board/audit`.
 6. **Passwort-Ändern & Supply-Chain-Härtung (CC6.1 / CC8.1) – ✅ umgesetzt:** `/me` Passwortwechsel, Dependabot mit 10 Tagen Release-Age-Cooldown & Auto-Merge, `pnpm audit --prod --audit-level=high` in CI.
-7. **Cloudflare Edge Security & App-Härtung (CC6.6 / A1.2) – ✅ umgesetzt:** WAF Custom Rules, Edge Rate Limit, Bot Fight Mode + AI-Scraper-Block, Zone HSTS, `*.pages.dev`-API-Block (`403`), `robots.txt`, `/.well-known/security.txt`.
+7. **Cloudflare Edge Security & App-Härtung (CC6.6 / A1.2) – ✅ umgesetzt:** WAF Custom Rules, Edge Rate Limit, Bot Fight Mode + AI-Scraper-Block, Zone HSTS, `workersDev: false`, `*.pages.dev`/`*.workers.dev`-API-Block (`403`), `robots.txt`, `/.well-known/security.txt`.
 8. **CI/CD-, Staging- & Account-Governance (CC6.2 / CC6.3 / CC8.1) – ✅ Kernmaßnahmen umgesetzt:** GitHub Branch Protection auf `main`, 2FA in Cloudflare & GitHub, **Cloudflare Access (Zero Trust One-Time PIN)** vor `staging.chorisma-leipzig.app` sowie erzwungenes separates `STAGING_SEED_PASSWORD` (ohne statisches Dev-Invite-Token) im Seed-Export.
 
 #### P2 – Optionale betriebliche Reife (Backlog)

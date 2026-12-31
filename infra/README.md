@@ -1,17 +1,21 @@
 # Cloudflare Infrastructure as Code (`infra/`)
 
-Dieses Verzeichnis verwaltet alle Cloudflare-Ressourcen für **CHORisma Leipzig e.V.** deklarativ mit **OpenTofu** (ab v1.10, nativer R2-S3-Remote-State inkl. Lockfile) und dem offiziellen `cloudflare/cloudflare` Provider v5.
+Dieses Verzeichnis verwaltet alle Cloudflare-Basis- und Edge-Security-Ressourcen für **CHORisma Leipzig e.V.** deklarativ mit **OpenTofu** (ab v1.13, nativer R2-S3-Remote-State inkl. Lockfile) und dem offiziellen `cloudflare/cloudflare` Provider v5.
 
 ## Was wird deklarativ verwaltet?
 - **D1-Datenbanken (EU-Jurisdiktion `eu`, DSGVO):**
   - `chorisma-db-staging` (ausschließlich Fantasiedaten!)
   - `chorisma-db-prod` (echte Vereinsdaten)
-- **Cloudflare Pages Projekte (SvelteKit 5 Frontend mit Same-Origin `/api/*` Service Binding):**
-  - `chorisma-web-staging` (`https://chorisma-web-staging.pages.dev`)
-  - `chorisma-web-prod` (`https://chorisma-web-prod.pages.dev`)
-- **Vorbereitet (per Variable aktivierbar):**
-  - `ENABLE_R2_ATTACHMENTS=true` → legt EU-R2-Buckets für Phase 2 (Newsfeed-PDF-Anhänge) an.
-  - `ENABLE_CUSTOM_DOMAINS=true` → verknüpft `staging.chorisma-leipzig.app` & `chorisma-leipzig.app`.
+- **R2 Object Storage Buckets (EU-Jurisdiktion `eu`, DSGVO):**
+  - `chorisma-attachments-staging` & `chorisma-attachments-prod` (Newsfeed-PDF-Anhänge & Profilbilder)
+- **DNS & Brevo E-Mail-Authentifizierung (`chorisma-leipzig.app`):**
+  - Brevo Domain-Verification (`TXT`), DKIM 1 & 2 (`CNAME`), DMARC mit `rua=` (`TXT`) sowie Brevo Branded Subdomain (`news`, `r.news`, `img.news`)
+- **Cloudflare Edge Security (`enable_edge_security = true`):**
+  - WAF Custom Rules (Block typischer Exploit-Scanner-Pfade + Managed Challenge für Seitenaufrufe außerhalb der europäischen Allowlist ohne `RU`/`BY`, ausgenommen `/api/`, `/_app/` und PWA-Assets)
+  - Edge Rate Limit (`20 Req / 10 s` auf `/api/auth/*` & `/api/invitations/accept`)
+  - Bot Fight Mode + AI-Scraper-Block sowie Zone HSTS (`max_age = 31536000`, `include_subdomains = true`, `nosniff = true`)
+
+*(Hinweis: Die Web-Frontends `chorisma-web-staging` und `chorisma-web-prod` laufen als **Cloudflare Workers mit Static Assets** über `apps/web/cloudflare.config.ts` inkl. `workersDev: false`, Service Binding `API` und Custom Domains `staging.chorisma-leipzig.app` bzw. `chorisma-leipzig.app`, deployed per `cf deploy --prebuilt`. Die API-Workers `chorisma-api-staging` und `chorisma-api-prod` werden über `apps/api/wrangler.toml` deployed.)*
 
 ---
 
@@ -46,11 +50,13 @@ Bei der Rückfrage mit `yes` bestätigen – danach liegt der State sicher in R2
 ### 4. GitHub Secrets & Variablen ergänzen
 Im GitHub-Repository unter **Settings → Secrets and variables → Actions**:
 
-**Neue Repository Secrets:**
-- `R2_STATE_ACCESS_KEY_ID` (aus Schritt 2)
-- `R2_STATE_SECRET_ACCESS_KEY` (aus Schritt 2)
-- *(Empfohlen, damit Staging nach einem Destroy + Neuaufbau sofort wieder vollautomatisch einloggbar ist:)*
-  - `STAGING_BETTER_AUTH_SECRET` (zufälliger 32+ Zeichen String)
+**Repository / Environment Secrets:**
+- `CLOUDFLARE_API_TOKEN` (inkl. `Zone → Zone WAF → Edit` & `Zone → Bot Management → Edit`, empfohlen mit 90–180-Tage-TTL)
+- `CLOUDFLARE_ACCOUNT_ID`
+- `R2_STATE_ACCESS_KEY_ID` & `R2_STATE_SECRET_ACCESS_KEY` (aus Schritt 2)
+- `PROD_D1_DATABASE_ID`
+- `STAGING_SEED_PASSWORD` (mind. 12 Zeichen, verschieden vom öffentlichen lokalen Demo-Passwort – zwingend für `Seed Staging D1`)
+- *(Optional im Environment `staging`, falls Staging regelmäßig abgebaut & neu aufgebaut wird:)* `STAGING_BETTER_AUTH_SECRET`
 
 **Repository Variablen:**
 - `ENABLE_INFRA_WORKFLOW` = `true` (aktiviert `tofu plan` auf PRs & Pushes in `infra/`)
@@ -61,8 +67,8 @@ Im GitHub-Repository unter **Settings → Secrets and variables → Actions**:
 
 ## Workflows im Überblick
 - **`Infrastructure (OpenTofu)`** ([infra.yml](../.github/workflows/infra.yml)): Prüft & plant Änderungen in `infra/` automatisch und wendet sie bei Push auf `main` (oder manuell per `workflow_dispatch`) an.
-- **`Destroy Staging (Cloudflare)`** ([destroy-staging.yml](../.github/workflows/destroy-staging.yml)): Manueller Workflow (`confirm: "destroy-staging"`), der ausschließlich Staging (`chorisma-api-staging`, `chorisma-web-staging`, `chorisma-db-staging`) abbaut – **Production bleibt unberührt**.
+- **`Destroy Staging (Cloudflare)`** ([destroy-staging.yml](../.github/workflows/destroy-staging.yml)): Manueller Workflow (`confirm: "destroy-staging"`), der ausschließlich Staging (`chorisma-web-staging`, `chorisma-api-staging`, `chorisma-db-staging`, `chorisma-attachments-staging`) abbaut – **Production bleibt unberührt**.
 - **Staging später wieder hochfahren (3 Klicks, 0 manuelle Secret-Anpassungen):**
-  1. **Actions → Infrastructure (OpenTofu)** mit `action: apply` (legt Staging D1 + Pages neu an)
-  2. **Actions → Deploy Staging (Cloudflare)** (ermittelt die neue Staging-D1-UUID dynamisch, migriert & deployt API + Web + optionales `STAGING_BETTER_AUTH_SECRET`)
-  3. **Actions → Seed Staging D1 (Fantasiedaten only)** mit `confirm: "seed-staging"`
+  1. **Actions → Infrastructure (OpenTofu)** mit `action: apply` (legt Staging D1 + R2 neu an)
+  2. **Actions → Deploy Staging (Cloudflare)** (ermittelt die neue Staging-D1-UUID dynamisch, migriert & deployt API- und Web-Worker inkl. Custom Domain `staging.chorisma-leipzig.app`)
+  3. **Actions → Seed Staging D1 (Fantasiedaten only)** mit `confirm: "seed-staging"` (nutzt `STAGING_SEED_PASSWORD`)
