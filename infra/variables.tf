@@ -24,13 +24,13 @@ variable "dns_zone_name" {
 variable "staging_custom_domain" {
   type        = string
   default     = "staging.chorisma-leipzig.app"
-  description = "Custom Domain für Staging (Cloudflare Pages)"
+  description = "Custom Domain für Staging (Cloudflare Worker mit Static Assets)"
 }
 
 variable "prod_custom_domain" {
   type        = string
   default     = "chorisma-leipzig.app"
-  description = "Custom Domain für Production (Cloudflare Pages)"
+  description = "Custom Domain für Production (Cloudflare Worker mit Static Assets)"
 }
 
 variable "enable_brevo_dns" {
@@ -49,10 +49,4 @@ variable "enable_edge_security" {
   type        = bool
   default     = true
   description = "Aktiviert Cloudflare-Edge-Schutz (WAF Custom Rules, Auth-Rate-Limit, Bot Fight Mode, AI-Scraper-Block, HSTS)"
-}
-
-variable "enable_legacy_pages_prod" {
-  type        = bool
-  default     = true
-  description = "Hält das bisherige Cloudflare-Pages-Projekt für Production bis zum bewussten Cutover auf Workers Static Assets aktiv"
 }
