@@ -30,8 +30,8 @@
 	let pinned = $state(false);
 	let bodyMarkdown = $state('');
 	let showPreview = $state(false);
-	let sendEmail = $state(false);
-	let targetAudience = $state<NewsTargetAudience>('active');
+	let sendEmail = $state(true);
+	let targetAudience = $state<NewsTargetAudience>('all_with_trials');
 	let draftAttachments = $state<NewsAttachmentItem[]>([]);
 	let uploadingPdf = $state(false);
 	let submitting = $state(false);
@@ -62,8 +62,8 @@
 		pinned = false;
 		bodyMarkdown = '';
 		showPreview = false;
-		sendEmail = false;
-		targetAudience = 'active';
+		sendEmail = true;
+		targetAudience = 'all_with_trials';
 		draftAttachments = [];
 	}
 
