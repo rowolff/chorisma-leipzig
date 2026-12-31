@@ -19,11 +19,11 @@
     "@chorisma/shared": "workspace:*",
     "better-auth": "^1.2.8",
     "drizzle-orm": "^0.45.2",
-    "hono": "^4.7.10",
+    "hono": "^5.0.3",
     "zod": "^4.6.6"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^4.20250520.0",
+    "@cloudflare/workers-types": "^5.20261217.1",
     "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^26.6.12",
     "better-sqlite3": "^13.2.0",
