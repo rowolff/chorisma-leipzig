@@ -86,7 +86,6 @@ jobs:
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_STATE_SECRET_ACCESS_KEY }}
           TF_VAR_enable_r2_attachments: ${{ vars.ENABLE_R2_ATTACHMENTS || 'true' }}
           TF_VAR_enable_custom_domains: ${{ vars.ENABLE_CUSTOM_DOMAINS || 'true' }}
-          TF_VAR_enable_legacy_pages_prod: ${{ vars.ENABLE_LEGACY_PAGES_PROD || 'true' }}
         run: tofu plan -out=tfplan
 
       - name: Änderungen anwenden (tofu apply)
@@ -101,5 +100,4 @@ jobs:
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_STATE_SECRET_ACCESS_KEY }}
           TF_VAR_enable_r2_attachments: ${{ vars.ENABLE_R2_ATTACHMENTS || 'true' }}
           TF_VAR_enable_custom_domains: ${{ vars.ENABLE_CUSTOM_DOMAINS || 'true' }}
-          TF_VAR_enable_legacy_pages_prod: ${{ vars.ENABLE_LEGACY_PAGES_PROD || 'true' }}
         run: tofu apply -auto-approve tfplan

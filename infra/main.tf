@@ -20,40 +20,10 @@ resource "cloudflare_d1_database" "prod" {
   jurisdiction = "eu"
 }
 
-# --- 2. Legacy Cloudflare Pages (nur noch Production bis Cutover auf Workers) -
-# Staging läuft bereits als Cloudflare Worker mit Static Assets (`apps/web/cloudflare.config.ts`).
-# Sobald Staging abgenommen ist, `enable_legacy_pages_prod = false` setzen und
-# Production per `Deploy Production (Cloudflare)` als Worker ausrollen.
-
-moved {
-  from = cloudflare_pages_project.web_prod
-  to   = cloudflare_pages_project.web_prod[0]
-}
-
-resource "cloudflare_pages_project" "web_prod" {
-  count             = var.enable_legacy_pages_prod ? 1 : 0
-  account_id        = var.cloudflare_account_id
-  name              = "chorisma-web-prod"
-  production_branch = "main"
-
-  deployment_configs = {
-    production = {
-      compatibility_date  = "2026-01-01"
-      compatibility_flags = ["nodejs_compat"]
-    }
-    preview = {
-      compatibility_date  = "2026-01-01"
-      compatibility_flags = ["nodejs_compat"]
-    }
-  }
-
-  # Service Bindings (`API`) & wrangler_config_hash werden von `wrangler pages deploy` verwaltet
-  lifecycle {
-    ignore_changes = [deployment_configs]
-  }
-}
-
-# --- 3. Phase 2 vorbereitet: Cloudflare R2 Buckets (PDF-Anhänge, EU) ---------
+# --- 2. Cloudflare R2 Buckets (PDF-Anhänge & Profilbilder, EU) ---------------
+# Hinweis: Die Web-Frontends (`chorisma-web-staging`, `chorisma-web-prod`) laufen
+# als Cloudflare Workers mit Static Assets inkl. Custom Domains über
+# `apps/web/cloudflare.config.ts` (`cf deploy --prebuilt`).
 
 resource "cloudflare_r2_bucket" "attachments_staging" {
   count        = var.enable_r2_attachments ? 1 : 0
@@ -69,7 +39,7 @@ resource "cloudflare_r2_bucket" "attachments_prod" {
   jurisdiction = "eu"
 }
 
-# --- 4. DNS-Zone, Custom Domains & Brevo E-Mail-Authentifizierung ------------
+# --- 3. DNS-Zone & Brevo E-Mail-Authentifizierung ----------------------------
 
 data "cloudflare_zones" "app" {
   count = (var.enable_custom_domains || var.enable_brevo_dns || var.enable_edge_security) ? 1 : 0
@@ -81,24 +51,6 @@ data "cloudflare_zones" "app" {
 
 locals {
   app_zone_id = (var.enable_custom_domains || var.enable_brevo_dns || var.enable_edge_security) ? data.cloudflare_zones.app[0].result[0].id : null
-}
-
-resource "cloudflare_pages_domain" "prod" {
-  count        = (var.enable_custom_domains && var.enable_legacy_pages_prod) ? 1 : 0
-  account_id   = var.cloudflare_account_id
-  project_name = cloudflare_pages_project.web_prod[0].name
-  name         = var.prod_custom_domain
-}
-
-resource "cloudflare_dns_record" "prod_apex" {
-  count   = (var.enable_custom_domains && var.enable_legacy_pages_prod) ? 1 : 0
-  zone_id = local.app_zone_id
-  name    = var.prod_custom_domain
-  type    = "CNAME"
-  content = "${cloudflare_pages_project.web_prod[0].name}.pages.dev"
-  ttl     = 1
-  proxied = true
-  comment = "CHORisma Production App (Legacy Cloudflare Pages, Apex CNAME Flattening)"
 }
 
 resource "cloudflare_dns_record" "brevo_code" {
