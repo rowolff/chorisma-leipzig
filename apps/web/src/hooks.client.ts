@@ -1,12 +1,27 @@
-import type { HandleClientError } from '@sveltejs/kit';
+import type { HandleClientError } from '@sveltejs/kit/hooks';
 import {
 	reportFrontendError,
 	tryRecoverFromStaleChunkError,
-} from '$lib/telemetry';
+} from '#lib/telemetry.ts';
 
-export const handleError: HandleClientError = ({ error, status, message }) => {
-	const err = error instanceof Error ? error : null;
-	const errorMessage = err?.message || message || 'SvelteKit-Clientfehler';
+export const handleError: HandleClientError = (input) => {
+	if (input.kind === 'framework') {
+		if (input.error.status >= 500) {
+			reportFrontendError({
+				source: 'svelte_error',
+				message: input.error.message || 'SvelteKit-Frameworkfehler',
+				statusCode: input.error.status,
+			});
+		}
+		return;
+	}
+
+	if (input.kind === 'app') {
+		return;
+	}
+
+	const err = input.error instanceof Error ? input.error : null;
+	const errorMessage = err?.message || 'SvelteKit-Clientfehler';
 
 	if (tryRecoverFromStaleChunkError(errorMessage)) {
 		return {
@@ -18,7 +33,7 @@ export const handleError: HandleClientError = ({ error, status, message }) => {
 		source: 'svelte_error',
 		message: errorMessage,
 		stack: err?.stack,
-		statusCode: status,
+		statusCode: 500,
 	});
 
 	return {

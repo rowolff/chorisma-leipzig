@@ -1,4 +1,4 @@
-import { sendClientError } from '$lib/api/telemetry';
+import { sendClientError } from '#lib/api/telemetry.ts';
 
 const MAX_REPORTS_PER_SESSION = 5;
 const STALE_CHUNK_RELOAD_KEY = 'chorisma_chunk_reload_at';

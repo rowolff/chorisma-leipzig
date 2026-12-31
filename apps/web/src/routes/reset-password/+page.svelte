@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { resetPassword } from '$lib/api/auth';
-	import PasswordInput from '$lib/components/PasswordInput.svelte';
+	import { resetPassword } from '#lib/api/auth.ts';
+	import PasswordInput from '#lib/components/PasswordInput.svelte';
 
 	const token = $derived(page.url.searchParams.get('token') ?? '');
 	let password = $state('');

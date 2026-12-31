@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { signInWithEmail } from '$lib/api/auth';
-	import PasswordInput from '$lib/components/PasswordInput.svelte';
-	import { sessionStore } from '$lib/state/session.svelte';
+	import { signInWithEmail } from '#lib/api/auth.ts';
+	import PasswordInput from '#lib/components/PasswordInput.svelte';
+	import { sessionStore } from '#lib/state/session.svelte.ts';
 
 	let email = $state('');
 	let password = $state('');

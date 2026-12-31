@@ -1,4 +1,4 @@
-import type { Handle } from '@sveltejs/kit';
+import type { Handle } from '@sveltejs/kit/hooks';
 import { getCanonicalRedirectUrl } from '@chorisma/shared';
 
 const CONTENT_SECURITY_POLICY = [

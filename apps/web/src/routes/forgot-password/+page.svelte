@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { requestPasswordReset } from '$lib/api/auth';
+	import { requestPasswordReset } from '#lib/api/auth.ts';
 
 	let email = $state('');
 	let submitting = $state(false);

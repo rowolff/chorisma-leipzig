@@ -9,7 +9,7 @@
 		generateRehearsals,
 		updateBoardRehearsal,
 		type BoardRehearsalListItem,
-	} from '$lib/api/board';
+	} from '#lib/api/board.ts';
 
 	let rehearsals = $state<BoardRehearsalListItem[]>([]);
 	let loading = $state(true);

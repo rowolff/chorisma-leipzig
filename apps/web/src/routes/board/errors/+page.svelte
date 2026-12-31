@@ -4,8 +4,8 @@
 		deleteAdminErrorLog,
 		fetchAdminErrorLogs,
 		type AdminErrorLogsResponse,
-	} from '$lib/api/telemetry';
-	import { sessionStore } from '$lib/state/session.svelte';
+	} from '#lib/api/telemetry.ts';
+	import { sessionStore } from '#lib/state/session.svelte.ts';
 
 	let data = $state<AdminErrorLogsResponse | null>(null);
 	let loading = $state(true);

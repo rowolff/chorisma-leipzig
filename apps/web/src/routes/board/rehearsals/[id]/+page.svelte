@@ -11,7 +11,7 @@
 		setManualCheckin,
 		updateBoardRehearsal,
 		type BoardRehearsalDetail,
-	} from '$lib/api/board';
+	} from '#lib/api/board.ts';
 
 	const rehearsalId = $derived(page.params.id ?? '');
 

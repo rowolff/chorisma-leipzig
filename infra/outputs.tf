@@ -8,12 +8,12 @@ output "prod_d1_database_id" {
   value       = cloudflare_d1_database.prod.id
 }
 
-output "staging_pages_url" {
-  description = "Standard-URL für Staging Web-App (inkl. Same-Origin /api/* Proxy)"
-  value       = "https://${cloudflare_pages_project.web_staging.subdomain}"
+output "staging_url" {
+  description = "Kanonische URL für Staging Web-App (Cloudflare Worker mit Static Assets)"
+  value       = "https://${var.staging_custom_domain}"
 }
 
-output "prod_pages_url" {
-  description = "Standard-URL für Production Web-App (inkl. Same-Origin /api/* Proxy)"
-  value       = "https://${cloudflare_pages_project.web_prod.subdomain}"
+output "prod_url" {
+  description = "Kanonische URL für Production Web-App"
+  value       = "https://${var.prod_custom_domain}"
 }

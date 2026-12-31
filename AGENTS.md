@@ -8,7 +8,7 @@ Die Anwendung löst die bisherige Google-Sheets-Mitgliederverwaltung ab und wird
 - **Runtime & Monorepo:** Node.js `v26.15.1` (siehe `.nvmrc`, `engines.node >= 26.0.0`), `pnpm` Workspaces (`pnpm@10.12.1`, `apps/api`, `apps/web`, `packages/shared`)
 - **Backend (`apps/api`):** Hono (TypeScript) auf **Cloudflare Workers** (`wrangler ^4.177.0`), Datenbank **Cloudflare D1** (SQLite) mit **Drizzle ORM**, Validierung mit **Zod**, lokale Seed-/Test-DB via `better-sqlite3` & Vitest 4
 - **Authentifizierung:** **Better Auth** (mit Drizzle-Adapter), **strictly Invite-Only** (keine öffentliche Registrierung!). Unterstützt sowohl `HttpOnly`-Cookies (Web) als auch Bearer-Tokens (künftige Mobile-Apps).
-- **Frontend (`apps/web`):** **SvelteKit** (Svelte 5 Runes), TypeScript, Tailwind CSS v4 (`@tailwindcss/vite`), PWA-Manifest, QR-Code-Darstellung (`qrcode`). Kommuniziert ausschließlich über die API (kein direkter DB-Zugriff aus dem Frontend).
+- **Frontend (`apps/web`):** **SvelteKit 3** (Svelte 5 Runes, `#lib/*` Subpath-Imports), TypeScript, Tailwind CSS v4 (`@tailwindcss/vite`), `@sveltejs/adapter-cloudflare` v10 auf **Cloudflare Workers mit Static Assets** (`apps/web/cloudflare.config.ts`, Deploy via `cf deploy --prebuilt`), PWA-Manifest, QR-Code-Darstellung (`qrcode`). Kommuniziert ausschließlich über die API (kein direkter DB-Zugriff aus dem Frontend).
 - **Shared (`packages/shared`):** Gemeinsame Zod-Schemas, TypeScript-Typen, Rollen-/Berechtigungsdefinitionen, deutsche UI-Labels, Formatierer (`de-DE`, `€`) sowie reine Fachlogik (z. B. Beitrags-Stichtagsberechnung).
 
 ## 3. Design & UI-Leitlinien
@@ -102,7 +102,7 @@ Die Anwendung löst die bisherige Google-Sheets-Mitgliederverwaltung ab und wird
    - `apps/api/src/db/import-members.ts` importiert aktive Mitglieder (`--members`) und ausgetretene Mitglieder (`--archived`, `member_number = NULL`) unabhängig oder kombiniert inkl. `--skip-email` (z. B. für bereits gebootstrapten Admin `M-001`), strikter UTF-8-/RFC-4180-/Zod-Prüfung, beidseitigem Duplikat-Schutz und lokalem `0600`-SQL-Output unter `.wrangler/` (keine PII in Git/CI, kein automatischer Einladungsversand).
 3. **Cloudflare Edge-Security & App-Härtung (`infra/main.tf` + `apps/web`):**
    - OpenTofu-verwaltete WAF Custom Rules (Block typischer Exploit-Scanner-Pfade + Managed Challenge für Seitenaufrufe außerhalb der europäischen Allowlist ohne `RU`/`BY`, mit Ausnahme von `/api/`, `/_app/` & PWA-Assets), Edge Rate Limit (20 Req / 10 s auf `/api/auth/*` & `/api/invitations/accept`), Bot Fight Mode + AI-Scraper-Block sowie Zone HSTS.
-   - Web-App-Härtung: `403`-Sperre für direkte `/api/*`-Aufrufe über `*.pages.dev`, `robots.txt` (`Disallow: /`), `/.well-known/security.txt`, HTML `Cache-Control: no-cache` sowie 1× Stale-Chunk-Auto-Reload (`sessionStorage` mit 60s-Cooldown) nach Deploys.
+   - Web-App-Härtung: `workersDev: false` (keine öffentlichen `*.workers.dev`-/`*.pages.dev`-Schatten-URLs) plus `403`-Sperre für technische Cloudflare-Subdomains im API-Proxy, `robots.txt` (`Disallow: /`), `/.well-known/security.txt`, HTML `Cache-Control: no-cache` sowie 1× Stale-Chunk-Auto-Reload (`sessionStorage` mit 60s-Cooldown) nach Deploys.
 
 ### Phase 3 – Probenlager-Verwaltung
 - Eigene Tabellen (`camps`, `camp_registrations`, `camp_rides`, `camp_ride_passengers`, `camp_rooms`) verknüpft mit `members.id`.

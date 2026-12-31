@@ -46,8 +46,8 @@ jobs:
       - name: Qualitätssicherung (Typecheck & Tests)
         run: pnpm typecheck && pnpm test
 
-      - name: Web-App bauen (SvelteKit 5)
-        run: pnpm --filter @chorisma/web build
+      - name: Web-App bauen (SvelteKit 3, Mode production)
+        run: pnpm --filter @chorisma/web exec vite build --mode production
 
       - name: Production D1 Database ID in wrangler.toml eintragen
         env:
@@ -102,13 +102,9 @@ jobs:
             echo "Kein GitHub Secret EMAIL_API_KEY gesetzt – bestehendes Cloudflare Worker-Secret bleibt unverändert."
           fi
 
-      - name: Produktions-Wrangler-Konfiguration für Pages aktivieren
-        working-directory: apps/web
-        run: cp wrangler.production.toml wrangler.toml
-
-      - name: Web-App auf Cloudflare Pages (chorisma-web-prod) deployen
+      - name: Web-App als Cloudflare Worker (chorisma-web-prod) deployen
         working-directory: apps/web
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: ../api/node_modules/.bin/wrangler pages deploy .svelte-kit/cloudflare --project-name=chorisma-web-prod --branch=main
+        run: pnpm exec cf deploy --prebuilt --mode production --force

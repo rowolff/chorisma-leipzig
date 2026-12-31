@@ -14,7 +14,7 @@
 		promoteBoardTrial,
 		updateBoardTrial,
 		type BoardTrialItem,
-	} from '$lib/api/board';
+	} from '#lib/api/board.ts';
 
 	let trials = $state<BoardTrialItem[]>([]);
 	let loading = $state(true);

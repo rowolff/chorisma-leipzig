@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { hasPermission, type Permission } from '@chorisma/shared';
-	import { fetchBoardSummary, type BoardSummary } from '$lib/api/board';
-	import { sessionStore } from '$lib/state/session.svelte';
+	import { fetchBoardSummary, type BoardSummary } from '#lib/api/board.ts';
+	import { sessionStore } from '#lib/state/session.svelte.ts';
 
 	let summary = $state<BoardSummary | null>(null);
 	let error = $state<string | null>(null);

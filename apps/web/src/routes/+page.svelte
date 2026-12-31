@@ -13,13 +13,13 @@
 	import {
 		fetchNewsFeed,
 		type NewsPostItem,
-	} from '$lib/api/news';
+	} from '#lib/api/news.ts';
 	import {
 		fetchUpcomingRehearsals,
 		submitRehearsalRsvp,
-	} from '$lib/api/rehearsals';
-	import Avatar from '$lib/components/Avatar.svelte';
-	import { sessionStore } from '$lib/state/session.svelte';
+	} from '#lib/api/rehearsals.ts';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import { sessionStore } from '#lib/state/session.svelte.ts';
 
 	let rehearsals = $state<UpcomingRehearsal[]>([]);
 	let loadingRehearsals = $state(true);

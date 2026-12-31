@@ -23,8 +23,8 @@
 		updateBoardMemberRole,
 		type BoardMemberDetail,
 		type BoardMemberItem,
-	} from '$lib/api/board';
-	import { sessionStore } from '$lib/state/session.svelte';
+	} from '#lib/api/board.ts';
+	import { sessionStore } from '#lib/state/session.svelte.ts';
 
 	let members = $state<BoardMemberItem[]>([]);
 	let loading = $state(true);

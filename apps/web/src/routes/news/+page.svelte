@@ -4,8 +4,8 @@
 		NEWS_CATEGORY_LABELS,
 		type NewsCategory,
 	} from '@chorisma/shared';
-	import { fetchNewsPage, type NewsPostItem } from '$lib/api/news';
-	import { sessionStore } from '$lib/state/session.svelte';
+	import { fetchNewsPage, type NewsPostItem } from '#lib/api/news.ts';
+	import { sessionStore } from '#lib/state/session.svelte.ts';
 
 	let posts = $state<NewsPostItem[]>([]);
 	let total = $state(0);

@@ -1,6 +1,6 @@
 import type { MyProfileResponse } from '@chorisma/shared';
-import { ApiError } from '$lib/api/client';
-import { fetchMyProfile, signOut } from '$lib/api/auth';
+import { ApiError } from '#lib/api/client.ts';
+import { fetchMyProfile, signOut } from '#lib/api/auth.ts';
 
 class SessionStore {
 	profile = $state<MyProfileResponse | null>(null);
