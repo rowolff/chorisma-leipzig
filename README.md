@@ -3,8 +3,8 @@
 API-first Web-App (PWA) für **CHORisma Leipzig e.V.** auf Basis eines `pnpm`-Monorepos:
 
 - `packages/shared`: Gemeinsame Zod-Schemas, TypeScript-Typen, Rollen/Berechtigungen und Formatierer (`de-DE`, `€`).
-- `apps/api`: Hono (TypeScript) auf Cloudflare Workers + Cloudflare D1 (SQLite) mit Drizzle ORM + Better Auth (strictly Invite-Only, `HttpOnly`-Cookies & Bearer-Tokens).
-- `apps/web`: SvelteKit (Svelte 5 Runes), TypeScript, Tailwind CSS v4, PWA-Manifest und CHORisma-Design-Tokens (`apps/web/src/lib/styles/tokens.css`).
+- `apps/api`: Hono 5 (TypeScript) auf Cloudflare Workers + Cloudflare D1 (SQLite) mit Drizzle ORM + Better Auth (strictly Invite-Only, `HttpOnly`-Cookies & Bearer-Tokens).
+- `apps/web`: SvelteKit 3 (Svelte 5 Runes, `#lib/*`), TypeScript, Tailwind CSS v4, `@sveltejs/adapter-cloudflare` v10 auf Cloudflare Workers mit Static Assets (`apps/web/cloudflare.config.ts`), PWA-Manifest und CHORisma-Design-Tokens (`apps/web/src/lib/styles/tokens.css`).
 
 ## Lokaler Schnellstart (nur Fantasiedaten!)
 
@@ -35,11 +35,11 @@ Voraussetzung: Node.js `v26.15.1` (siehe `.nvmrc`) und `pnpm`.
 ## Qualitätssicherung
 - `pnpm typecheck` – TypeScript- & Svelte-Prüfung über alle Workspaces
 - `pnpm test` – Vitest-Tests (Seed-Guard, Invite-Only Auth, RBAC, Directory-Datenschutz, QR-Check-in-Zeitfenster, Datenschutz & Fehlertelemetrie)
-- `pnpm build` – Produktions-Build (Cloudflare Pages / Workers)
+- `pnpm build` – Produktions-Build (`packages/shared` & `apps/web` für Cloudflare Workers Static Assets)
 
 ## Cloudflare Infrastruktur (IaC) & CI/CD
-- Deklaratives **OpenTofu / Terraform**-Setup für Cloudflare D1 (EU-Jurisdiktion), Cloudflare Pages und vorbereitete R2-Buckets liegt unter [`infra/`](./infra/README.md).
-- Automatisierte Workflows für CI, Infra (OpenTofu), Staging-Deploy, Staging-Seed, Staging-Destroy und Production-Deploy liegen unter `.github/workflows/`.
+- Deklaratives **OpenTofu / Terraform**-Setup für Cloudflare D1 (EU-Jurisdiktion), R2-Buckets (EU), Brevo DNS-Records und Cloudflare Edge Security (WAF, Edge Rate Limit, Bot Management, HSTS) liegt unter [`infra/`](./infra/README.md).
+- Automatisierte Workflows für CI, Infra (OpenTofu), Staging-Deploy, Staging-Seed, Staging-Destroy, Production-Deploy (via `wrangler` für `apps/api` & `cf deploy --prebuilt` für `apps/web`) und Dependabot Auto-Merge liegen unter `.github/workflows/`.
 
 ## Architektur & Sicherheit
 - Systemdiagramme (Mermaid), Domain-Driven-Design-Bewertung und SOC-2-Sicherheitsanalyse: [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md).
