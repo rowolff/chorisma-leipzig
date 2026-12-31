@@ -20,9 +20,9 @@ flowchart TB
     subgraph Cloudflare["Cloudflare Edge (EU-Datenlokalisierung)"]
         EdgeSec["Cloudflare Edge Security (WAF Custom Rules, Edge Rate Limit, Bot Fight Mode, AI Block, HSTS)"]
 
-        subgraph Pages["Cloudflare Pages: apps/web (SvelteKit 5)"]
+        subgraph WebWorker["Cloudflare Worker Static Assets: apps/web (SvelteKit 3, workersDev = false)"]
             UI["Svelte 5 UI, Self-Hosted Fonts, Stale-Chunk-Recovery"]
-            Proxy["Same-Origin Proxy /api/* (blockt pages.dev mit 403)"]
+            Proxy["Same-Origin Proxy /api/* (env.API Service Binding)"]
         end
 
         subgraph Worker["Cloudflare Worker: apps/api (workers_dev = false)"]
@@ -48,7 +48,7 @@ flowchart TB
     end
 
     Browser -->|"HTTPS (Custom Domain)"| EdgeSec
-    EdgeSec -->|"Pages Routing"| UI
+    EdgeSec -->|"Custom Domain Routing"| UI
     EdgeSec -->|"HTTPS /api/* (HttpOnly Cookie)"| Proxy
     Proxy -->|"Internes Service Binding (API)"| Hono
     MobileFuture -.->|"HTTPS + Bearer Token (Phase 5)"| Hono
@@ -70,7 +70,7 @@ flowchart TB
 
 ### Request- & Authentifizierungsfluss (Same-Origin Service Binding)
 
-Durch das interne Cloudflare **Service Binding** kommuniziert der Browser immer Same-Origin (`/api/*`) über die kanonische Custom Domain (`chorisma-leipzig.app` bzw. `staging.chorisma-leipzig.app`) mit der Web-App – `HttpOnly`, `SameSite=Lax`, `Secure`-Cookies funktionieren dadurch zuverlässig auch auf iOS Safari. Seitenaufrufe auf `chorisma-web-prod.pages.dev` bzw. `chorisma-web-staging.pages.dev` werden per `301` auf die jeweilige Custom Domain umgeleitet; `/api/*`-Requests auf beliebigen `*.pages.dev`-Hosts (inkl. Preview-Aliases) blockiert der Pages-Proxy (`apps/web/src/routes/api/[...path]/+server.ts`) direkt mit `403`, bevor das Service Binding aufgerufen wird – so lassen sich Zonen-WAF und Edge Rate Limit nicht über `pages.dev` umgehen. `apps/api` (`workers_dev = false`) exponiert keine eigene öffentliche URL.
+Durch das interne Cloudflare **Service Binding** (`import { env } from 'cloudflare:workers'`, `env.API`) kommuniziert der Browser immer Same-Origin (`/api/*`) über die kanonische Custom Domain (`chorisma-leipzig.app` bzw. `staging.chorisma-leipzig.app`) mit der Web-App – `HttpOnly`, `SameSite=Lax`, `Secure`-Cookies funktionieren dadurch zuverlässig auch auf iOS Safari. Sowohl Frontend (`chorisma-web-*`) als auch Backend (`chorisma-api-*`) laufen als Cloudflare Workers mit `workersDev: false` (keine öffentlichen `*.workers.dev`- oder `*.pages.dev`-Schatten-Domains); zusätzlich blockiert der API-Proxy (`apps/web/src/routes/api/[...path]/+server.ts`) technische `*.pages.dev`-/`*.workers.dev`-Hosts direkt mit `403`.
 
 ```mermaid
 sequenceDiagram

@@ -14,10 +14,10 @@
 		updateNewsComment,
 		type NewsCommentItem,
 		type NewsPostItem,
-	} from '$lib/api/news';
-	import { formatFileSize, renderSafeMarkdown } from '$lib/markdown';
-	import Avatar from '$lib/components/Avatar.svelte';
-	import { sessionStore } from '$lib/state/session.svelte';
+	} from '#lib/api/news.ts';
+	import { formatFileSize, renderSafeMarkdown } from '#lib/markdown.ts';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import { sessionStore } from '#lib/state/session.svelte.ts';
 
 	const postId = $derived(page.params.id ?? '');
 

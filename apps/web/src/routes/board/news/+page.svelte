@@ -15,8 +15,8 @@
 		uploadNewsPdfAttachment,
 		type NewsAttachmentItem,
 		type NewsPostItem,
-	} from '$lib/api/news';
-	import { formatFileSize, renderSafeMarkdown } from '$lib/markdown';
+	} from '#lib/api/news.ts';
+	import { formatFileSize, renderSafeMarkdown } from '#lib/markdown.ts';
 
 	let posts = $state<NewsPostItem[]>([]);
 	let loading = $state(true);

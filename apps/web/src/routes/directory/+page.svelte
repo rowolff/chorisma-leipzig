@@ -4,9 +4,9 @@
 		type DirectoryMember,
 		type VoiceGroup,
 	} from '@chorisma/shared';
-	import { fetchDirectory } from '$lib/api/directory';
-	import Avatar from '$lib/components/Avatar.svelte';
-	import { sessionStore } from '$lib/state/session.svelte';
+	import { fetchDirectory } from '#lib/api/directory.ts';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import { sessionStore } from '#lib/state/session.svelte.ts';
 
 	let members = $state<DirectoryMember[]>([]);
 	let loading = $state(true);

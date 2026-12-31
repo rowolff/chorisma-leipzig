@@ -10,7 +10,7 @@
 		recordDuesPayment,
 		runDuesRollover,
 		type BoardDuesResponse,
-	} from '$lib/api/board';
+	} from '#lib/api/board.ts';
 
 	const currentYear = new Date().getFullYear();
 	let selectedYear = $state(currentYear);

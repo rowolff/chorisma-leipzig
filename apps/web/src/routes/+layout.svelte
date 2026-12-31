@@ -8,10 +8,10 @@
 		hasManagementAccess,
 		ROLE_LABELS,
 	} from '@chorisma/shared';
-	import { acceptPrivacyPolicy } from '$lib/api/auth';
-	import PrivacyNoticeModal from '$lib/components/PrivacyNoticeModal.svelte';
-	import { sessionStore } from '$lib/state/session.svelte';
-	import { initClientErrorTelemetry } from '$lib/telemetry';
+	import { acceptPrivacyPolicy } from '#lib/api/auth.ts';
+	import PrivacyNoticeModal from '#lib/components/PrivacyNoticeModal.svelte';
+	import { sessionStore } from '#lib/state/session.svelte.ts';
+	import { initClientErrorTelemetry } from '#lib/telemetry.ts';
 
 	const PRIVACY_STORAGE_KEY = 'chorisma_privacy_notice_version';
 

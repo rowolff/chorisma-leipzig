@@ -1,7 +1,15 @@
+import { env } from 'cloudflare:workers';
 import type { RequestHandler } from './$types';
 
 const MAX_AVATAR_PROXY_BODY_BYTES = 640 * 1024; // 512 KB Bild + Multipart-Overhead
 const MAX_DEFAULT_PROXY_BODY_BYTES = 12 * 1024 * 1024; // 10 MB PDF-Anhang + Multipart-Overhead
+
+interface ApiProxyEnv {
+	API?: {
+		fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response>;
+	};
+	API_ORIGIN?: string;
+}
 
 async function readBoundedBody(
 	request: Request,
@@ -49,30 +57,28 @@ async function readBoundedBody(
 }
 
 /**
- * Same-Origin API-Proxy für Cloudflare Pages + Workers Service Binding.
+ * Same-Origin API-Proxy für Cloudflare Workers (Static Assets) + Service Binding.
  *
  * Vorteile:
- * - Browser ruft immer Same-Origin `/api/*` auf (auch auf `*.pages.dev`).
+ * - Browser ruft immer Same-Origin `/api/*` auf.
  * - `HttpOnly`, `SameSite=Lax`, `Secure`-Cookies funktionieren auf iOS Safari & allen Browsern.
- * - Auf Cloudflare läuft der Aufruf intern über das Service Binding `platform.env.API` (ohne Extra-Netzwerk-Hop).
+ * - Auf Cloudflare läuft der Aufruf intern über das Service Binding `env.API` (ohne Extra-Netzwerk-Hop).
  */
-async function proxyToApi(
-	request: Request,
-	url: URL,
-	platform: App.Platform | undefined,
-): Promise<Response> {
-	// Technische *.pages.dev-Hosts (inkl. Preview-Aliases) dürfen die Zone-WAF & das
-	// Edge-Rate-Limit auf chorisma-leipzig.app nicht per POST/API-Request umgehen.
-	if (url.hostname.toLowerCase().endsWith('.pages.dev')) {
+async function proxyToApi(request: Request, url: URL): Promise<Response> {
+	// Technische *.pages.dev- oder *.workers.dev-Hosts dürfen Zone-WAF & Edge-Rate-Limit
+	// auf chorisma-leipzig.app nicht per direktem API-Request umgehen.
+	const hostname = url.hostname.toLowerCase();
+	if (hostname.endsWith('.pages.dev') || hostname.endsWith('.workers.dev')) {
 		return Response.json(
 			{
-				error: 'Direkte API-Aufrufe über pages.dev sind deaktiviert. Bitte nutze die offizielle App-Domain.',
+				error: 'Direkte API-Aufrufe über technische Cloudflare-Subdomains sind deaktiviert. Bitte nutze die offizielle App-Domain.',
 			},
 			{ status: 403 },
 		);
 	}
 
-	const apiService = platform?.env?.API;
+	const workerEnv = env as ApiProxyEnv | undefined;
+	const apiService = workerEnv?.API;
 	const headers = new Headers(request.headers);
 	headers.delete('host');
 
@@ -103,13 +109,13 @@ async function proxyToApi(
 		return apiService.fetch(new Request(targetUrl.toString(), init));
 	}
 
-	const fallbackOrigin = platform?.env?.API_ORIGIN || 'http://localhost:8787';
+	const fallbackOrigin = workerEnv?.API_ORIGIN || 'http://localhost:8787';
 	const targetUrl = new URL(url.pathname + url.search, fallbackOrigin);
 	return fetch(targetUrl.toString(), init);
 }
 
-const handler: RequestHandler = async ({ request, url, platform }) => {
-	return proxyToApi(request, url, platform);
+const handler: RequestHandler = async ({ request, url }) => {
+	return proxyToApi(request, url);
 };
 
 export const GET = handler;

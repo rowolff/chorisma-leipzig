@@ -30,22 +30,18 @@ export async function apiFetch<T>(
 	});
 
 	const contentType = response.headers.get('content-type') ?? '';
-	const payload = contentType.includes('application/json')
+	const payload: unknown = contentType.includes('application/json')
 		? await response.json().catch(() => null)
 		: null;
 
 	if (!response.ok) {
+		const record =
+			payload && typeof payload === 'object'
+				? (payload as Record<string, unknown>)
+				: null;
 		const message =
-			(payload &&
-				typeof payload === 'object' &&
-				'error' in payload &&
-				typeof payload.error === 'string' &&
-				payload.error) ||
-			(payload &&
-				typeof payload === 'object' &&
-				'message' in payload &&
-				typeof payload.message === 'string' &&
-				payload.message) ||
+			(typeof record?.error === 'string' && record.error) ||
+			(typeof record?.message === 'string' && record.message) ||
 			`Anfrage fehlgeschlagen (HTTP ${response.status}).`;
 		throw new ApiError(message, response.status);
 	}

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { fetchAuditLogs, type AuditLogEntry } from '$lib/api/audit';
+	import { fetchAuditLogs, type AuditLogEntry } from '#lib/api/audit.ts';
 
 	let logs = $state<AuditLogEntry[]>([]);
 	let loading = $state(true);

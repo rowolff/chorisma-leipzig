@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { formatIsoDateDe } from '@chorisma/shared';
-	import { submitQrCheckin, type QrCheckinResult } from '$lib/api/rehearsals';
-	import { sessionStore } from '$lib/state/session.svelte';
+	import { submitQrCheckin, type QrCheckinResult } from '#lib/api/rehearsals.ts';
+	import { sessionStore } from '#lib/state/session.svelte.ts';
 
 	const token = $derived(page.url.searchParams.get('token') ?? '');
 

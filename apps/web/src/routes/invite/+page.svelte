@@ -8,8 +8,8 @@
 		acceptInvitation,
 		verifyInvitation,
 		type VerifiedInvitation,
-	} from '$lib/api/auth';
-	import PasswordInput from '$lib/components/PasswordInput.svelte';
+	} from '#lib/api/auth.ts';
+	import PasswordInput from '#lib/components/PasswordInput.svelte';
 
 	const token = $derived(page.url.searchParams.get('token') ?? '');
 

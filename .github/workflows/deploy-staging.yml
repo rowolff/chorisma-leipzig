@@ -41,8 +41,8 @@ jobs:
       - name: Qualitätssicherung (Typecheck & Tests)
         run: pnpm typecheck && pnpm test
 
-      - name: Web-App bauen (SvelteKit 5)
-        run: pnpm --filter @chorisma/web build
+      - name: Web-App bauen (SvelteKit 3, Mode staging)
+        run: pnpm --filter @chorisma/web exec vite build --mode staging
 
       - name: Staging D1 Database ID dynamisch ermitteln & in wrangler.toml eintragen
         env:
@@ -105,9 +105,9 @@ jobs:
             echo "Kein GitHub Secret STAGING_BETTER_AUTH_SECRET gesetzt – bestehendes Cloudflare Worker-Secret bleibt unverändert."
           fi
 
-      - name: Web-App auf Cloudflare Pages (chorisma-web-staging) deployen
+      - name: Web-App als Cloudflare Worker (chorisma-web-staging) deployen
         working-directory: apps/web
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: ../api/node_modules/.bin/wrangler pages deploy .svelte-kit/cloudflare --project-name=chorisma-web-staging --branch=main
+        run: pnpm exec cf deploy --prebuilt --mode staging --force

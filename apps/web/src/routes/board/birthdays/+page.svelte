@@ -4,7 +4,7 @@
 		fetchBoardBirthdays,
 		updateBirthdayGift,
 		type BoardBirthdaysResponse,
-	} from '$lib/api/board';
+	} from '#lib/api/board.ts';
 
 	let year = $state(new Date().getFullYear());
 	let data = $state<BoardBirthdaysResponse | null>(null);

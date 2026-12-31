@@ -5,12 +5,12 @@
 		deleteMyAvatar,
 		updateMyProfile,
 		uploadMyAvatar,
-	} from '$lib/api/auth';
-	import Avatar from '$lib/components/Avatar.svelte';
-	import PasswordInput from '$lib/components/PasswordInput.svelte';
-	import { prepareAvatarImage } from '$lib/image-pipeline';
-	import { formatFileSize } from '$lib/markdown';
-	import { sessionStore } from '$lib/state/session.svelte';
+	} from '#lib/api/auth.ts';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import PasswordInput from '#lib/components/PasswordInput.svelte';
+	import { prepareAvatarImage } from '#lib/image-pipeline.ts';
+	import { formatFileSize } from '#lib/markdown.ts';
+	import { sessionStore } from '#lib/state/session.svelte.ts';
 
 	let address = $state('');
 	let phone = $state('');

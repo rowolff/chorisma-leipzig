@@ -5,7 +5,7 @@
 		fetchAbsenceRadar,
 		saveOutreachNote,
 		type AbsenceRadarResponse,
-	} from '$lib/api/board';
+	} from '#lib/api/board.ts';
 
 	let minStreak = $state(2);
 	let radar = $state<AbsenceRadarResponse | null>(null);

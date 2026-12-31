@@ -5,7 +5,7 @@
 		hasPermission,
 		type Permission,
 	} from '@chorisma/shared';
-	import { sessionStore } from '$lib/state/session.svelte';
+	import { sessionStore } from '#lib/state/session.svelte.ts';
 
 	let { children } = $props();
 

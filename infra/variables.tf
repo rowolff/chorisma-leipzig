@@ -50,3 +50,9 @@ variable "enable_edge_security" {
   default     = true
   description = "Aktiviert Cloudflare-Edge-Schutz (WAF Custom Rules, Auth-Rate-Limit, Bot Fight Mode, AI-Scraper-Block, HSTS)"
 }
+
+variable "enable_legacy_pages_prod" {
+  type        = bool
+  default     = true
+  description = "Hält das bisherige Cloudflare-Pages-Projekt für Production bis zum bewussten Cutover auf Workers Static Assets aktiv"
+}
